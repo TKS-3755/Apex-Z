@@ -2,6 +2,10 @@
 
 The engine version is in the header of `Apex-Z.zmy`, the UCI name (`id name`), the console banner, `README.md` and `docs/APEX-Z.md`; `tests/test_versions.py` fails when they disagree. Built with the Zoomy compiler (github.com/TKS-3755/Zoomy).
 
+## APEX-Z 7.5
+
+The threat terms (pieces attacked by pawns or left hanging, Features bit 134217728) are on by default: +13 +- 11 Elo over 2400 games (two fastchess runs, 20k nodes, base 7.2). Re-tested the same way and left off: ProbCut (-11 +- 16), tempo bonus (-25 +- 22), v8 evaluation terms (-5.5 +- 16). Default Features 13537892368335.
+
 ## APEX-Z 7.2
 
 Four search fixes, found by an audit of the search and tested one at a time with fastchess (balanced openings, 20k nodes per move, 1 thread, SPRT [0, 12] Elo), then together. Default `Features` is now 13537758150607.

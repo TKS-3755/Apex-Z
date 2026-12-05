@@ -92,3 +92,11 @@ Findings from the primary sources (search.c / search.cpp of the current engines)
 * Clockwork and Lynx: same family (history pruning, corrhist, fail-high-count reductions); parameters not read in full.
 Common to all of them: a larger null-move R than this engine's 2, which does not help here as a formula alone (row 2^41), and corrected eval used everywhere the eval is used, which is the lesson of row 1.1 above.
 Not done yet: node-fraction time scaling (cannot be tested at fixed nodes), non-pawn and continuation correction history, double-extension limit per path, qsearch move cap.
+
+## Round 3 (2026-12-05): older Features bits, tested properly (fastchess, 20k nodes, SPRT [0, 12], base = 7.2 default)
+| experiment | Features bit | games | Elo | decision |
+|---|---|---|---|---|
+| v8 evaluation terms | 2^28 | 1200 | -5.5 +- 16.4 | off |
+| ProbCut | 2^23 | 1150 | -10.9 +- 16.1 (H0 accepted) | off |
+| tempo bonus | 2^26 | 608 | -24.6 +- 22.0 (H0 accepted) | off |
+| threat terms (pieces attacked by pawns or hanging) | 2^27 | 1200 + 1200 (two opening seeds) | +13.6 +- 15.7 and +12.2 +- 15.9, about +13 +- 11 together | **on in 7.5** |

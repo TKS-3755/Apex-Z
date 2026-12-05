@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/APEX--Z-7.2-blue" alt="version 7.2">
+  <img src="https://img.shields.io/badge/APEX--Z-7.5-blue" alt="version 7.5">
   <img src="https://img.shields.io/badge/UCI-chess%20engine-green" alt="UCI">
   <img src="https://img.shields.io/badge/written%20in-Zoomy-orange" alt="written in Zoomy">
 </p>
@@ -20,10 +20,11 @@ You need the Zoomy compiler (Python 3, nothing else):
     python3 Zoomy/zoomy.py Apex-Z.zmy --native -o apexz
     ./apexz               console game; type uci at the first prompt for UCI mode
 
-It works in Arena, cutechess-cli, fastchess and Lichess bots. UCI options: `Threads`, `Hash` (1 to 256 MB), `OwnBook`, `Features` (sum of feature bits, default 13537758150607; the bits are listed in the header of `Apex-Z.zmy`). Put `apexz_book.txt` (and optionally a Polyglot `book.bin`) next to the binary. `go nodes N` gives deterministic searches.
+It works in Arena, cutechess-cli, fastchess and Lichess bots. UCI options: `Threads`, `Hash` (1 to 256 MB), `OwnBook`, `Features` (sum of feature bits, default 13537892368335; the bits are listed in the header of `Apex-Z.zmy`). Put `apexz_book.txt` (and optionally a Polyglot `book.bin`) next to the binary. `go nodes N` gives deterministic searches.
 
 ## Strength
 
+* 7.5 over 7.2: the threat terms (pieces attacked by pawns or left hanging) measured +13 +- 11 Elo over 2400 games at 20k nodes; ProbCut, a tempo bonus and the v8 evaluation terms measured no gain and stay off.
 * 7.2 over 7.1: the four search fixes together measured +68 +- 32 Elo at 20k nodes and +105 +- 37 at 80k nodes (fastchess, balanced openings). The rejected experiments are in [SEARCH-ROADMAP.md](SEARCH-ROADMAP.md).
 * 7.2 against the 6.0 that was in this repository: 34 wins, 31 losses, 35 draws in 100 games at 8 s + 0.08 s, +10 +- 57 Elo, which is inconclusive. See [apexz_bench/RESULTS_7.2_vs_6.0.md](apexz_bench/RESULTS_7.2_vs_6.0.md).
 
