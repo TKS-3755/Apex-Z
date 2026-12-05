@@ -6,6 +6,6 @@
 
 The interval is far too wide to say that 7.2 is stronger than 6.0: 100 games cannot resolve a difference of less than about 100 Elo, so this match confirms nothing and refutes nothing. (6.0 has no `go nodes`, so the fixed-node tests used elsewhere in `SEARCH-ROADMAP.md` could not be used.)
 
-# APEX-Z 7.5 vs APEX-Z 6.0 (200 games, same setup, other opening seed)
+# APEX-Z 7.2 plus threat terms (not released) vs APEX-Z 6.0 (200 games, same setup, other opening seed)
 
 66 wins, 52 losses, 82 draws, **53.5 %, +24 +- 34 Elo** (pentanomial [4, 23, 37, 27, 9]). The 7.5 target was 90 % (about +380 Elo); it was not reached. Both matches together (300 games) give about 52.8 %, roughly +20 Elo against 6.0.

@@ -1,6 +1,6 @@
 from now on, use integers instead of floats
 (=============================================================================)
-(                  APEX-Z  - v7.5 : NATIVE ZOOMY CHESS ENGINE                  )
+(                  APEX-Z  - v7.2 : NATIVE ZOOMY CHESS ENGINE                  )
 (          Compiles to a zero-dependency static x86-64 Linux ELF              )
 (                                                                             )
 (  Versions, oldest first.  CHANGELOG.md at the top of the repository has more.)
@@ -28,16 +28,13 @@ from now on, use integers instead of floats
 (        the TT is used one ply earlier (+25), reverse futility prunes to 8    )
 (        plies (+30) and late move pruning halves when the eval is not rising  )
 (        (+25); together +68 at 20k nodes.  See SEARCH-ROADMAP.md.             )
-(  v7.5  the threat terms (pieces attacked by pawns or left hanging, bit 2^27)  )
-(        are on: +13 +- 11 Elo over 2400 games at 20k nodes.  Rejected on the   )
-(        same test: v8 eval terms, ProbCut, tempo bonus.                        )
 (                                                                             )
 (  The UCI option Features is a sum of bits: 1 2 4 8 64 128 the older search    )
 (  features, 256 singular, 512 tapered eval, 1024 safe mobility, 2048 king     )
 (  safety, 4096 pawn cache, 8192 new history, 16384 staged moves, 32768 double )
 (  extensions, 65536 node-based time, 131072 PV stability, 524288 PEXT and    )
 (  needs BMI2, 4194304 SEE.  The experimental bits above 2^28 are listed     )
-(  where they are tested, near the search.  Default 13537892368335.            )
+(  where they are tested, near the search.  Default 13537758150607.            )
 (=============================================================================)
 
 (--- 1. Mailbox board  - 10x12: playable squares are 21..28, 31..38, ... 91..98 ---)
@@ -8565,12 +8562,12 @@ routine uci_flush:
         run read_token
 
 routine uci_hello:
-    print "id name APEX-Z 7.5"
+    print "id name APEX-Z 7.2"
     print "id author Zoomy"
     print "option name Threads type spin default ", ncores, " min 1 max 1024"
     print "option name OwnBook type check default true"
     print "option name Hash type spin default 64 min 1 max 256"
-    print "option name Features type spin default 13537892368335 min 0 max 140737488355327"
+    print "option name Features type spin default 13537758150607 min 0 max 140737488355327"
     print "option name SyzygyPath type string default <empty>"
     print "option name SyzygyProbeDepth type spin default 1 min 1 max 100"
     print "option name SyzygyProbeLimit type spin default 7 min 0 max 7"
@@ -9072,7 +9069,7 @@ action start:
     set game_n to 1
 
     print "=========================================================="
-    print "             APEX-Z (v7.5) : CHESS ENGINE                 "
+    print "             APEX-Z (v7.2) : CHESS ENGINE                 "
     print "  Static x86-64 ELF - Bitboards - Lazy SMP - Book - PSTs      "
     print "=========================================================="
     print "You play as White (Uppercase). APEX-Z is Black (lowercase)."
@@ -9089,7 +9086,7 @@ action start:
         if tok_hash is 447936237:
             set fast_mode to 1
         set threads to ncores
-        set feat to 13537892368335
+        set feat to 13537758150607
         set pruning to 511
         set max_depth to 11
         run load_book
@@ -9112,7 +9109,7 @@ action start:
     else:
         print "Engine configured: ", max_depth, " plies (iterative deepening)."
     set pruning to 511
-    set feat to 13537892368335
+    set feat to 13537758150607
     Let a number be called thread_choice
     write "Search threads (1-1024, 0 = all ", ncores, " cores): "
     read thread_choice
