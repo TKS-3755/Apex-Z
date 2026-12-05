@@ -1,0 +1,44 @@
+<p align="center">
+  <img src="docs/assets/apexz-logo.svg" alt="APEX-Z" width="560">
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/APEX--Z-7.2-blue" alt="version 7.2">
+  <img src="https://img.shields.io/badge/UCI-chess%20engine-green" alt="UCI">
+  <img src="https://img.shields.io/badge/written%20in-Zoomy-orange" alt="written in Zoomy">
+</p>
+
+**APEX-Z** is a UCI chess engine written entirely in [Zoomy](https://github.com/TKS-3755/Zoomy), a programming language with human-like syntax, and compiled to a single zero-dependency static x86-64 Linux binary of about 190 KB. Magic bitboards, principal-variation search with the usual pruning and reductions, a transposition table, Lazy SMP threads, Polyglot books, Syzygy tablebase probing and an optional NNUE.
+
+(This repository used to hold APEX-Z 6.0; that version is tagged `v6.0-old`. APEX-Z now lives here on its own; it was developed inside the Zoomy repository until 7.2.)
+
+## Build and run
+
+You need the Zoomy compiler (Python 3, nothing else):
+
+    git clone https://github.com/TKS-3755/Zoomy
+    python3 Zoomy/zoomy.py Apex-Z.zmy --native -o apexz
+    ./apexz               console game; type uci at the first prompt for UCI mode
+
+It works in Arena, cutechess-cli, fastchess and Lichess bots. UCI options: `Threads`, `Hash` (1 to 256 MB), `OwnBook`, `Features` (sum of feature bits, default 13537758150607; the bits are listed in the header of `Apex-Z.zmy`). Put `apexz_book.txt` (and optionally a Polyglot `book.bin`) next to the binary. `go nodes N` gives deterministic searches.
+
+## Strength
+
+* 7.2 over 7.1: the four search fixes together measured +68 +- 32 Elo at 20k nodes and +105 +- 37 at 80k nodes (fastchess, balanced openings). The rejected experiments are in [SEARCH-ROADMAP.md](SEARCH-ROADMAP.md).
+* 7.2 against the 6.0 that was in this repository: 34 wins, 31 losses, 35 draws in 100 games at 8 s + 0.08 s, +10 +- 57 Elo, which is inconclusive. See [apexz_bench/RESULTS_7.2_vs_6.0.md](apexz_bench/RESULTS_7.2_vs_6.0.md).
+
+## Files
+
+| | |
+| :-- | :-- |
+| `Apex-Z.zmy` | the engine: search, evaluation, NNUE reader, Syzygy prober |
+| [docs/APEX-Z.md](docs/APEX-Z.md) | full documentation: features, UCI, books, tablebases, NNUE |
+| [CHANGELOG.md](CHANGELOG.md) | what each version added |
+| [SEARCH-ROADMAP.md](SEARCH-ROADMAP.md) | search experiments: tried, measured, kept or dropped |
+| `nnue/` | network training and testing tools (`sprt.py` is the home-made A/B tester) |
+| `apexz_bench/` | match scripts and results |
+| `tablebase_dev/` | Syzygy prober development and checks |
+| `tests/` | exact-integer NNUE tests and the version check; they need a Zoomy checkout next to this folder or `ZOOMY=/path/to/Zoomy` |
+| `depth_benchmark.md`, `pg_test.py`, `random64.txt`, `apexz_book.txt` | benchmark, Polyglot check, book data |
+
+License: see [LICENSE](LICENSE).
