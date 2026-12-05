@@ -2,17 +2,6 @@
 
 The engine version is in the header of `Apex-Z.zmy`, the UCI name (`id name`), the console banner, `README.md` and `docs/APEX-Z.md`; `tests/test_versions.py` fails when they disagree. Built with the Zoomy compiler (github.com/TKS-3755/Zoomy).
 
-## APEX-Z 7.5
-
-Found by reading the whole search again and comparing it with Ethereal, Weiss and Sirius; every change was a Features bit first and tested against the version before it (fastchess, 20k nodes per move, UHO openings, SPRT [0, 12]):
-
-* Quiescence search reads the transposition table (bit 2^47): +27 +- 20, accepted.
-* Quiescence search writes depth-0 entries, never over a deeper one (bit 2^49): +24 +- 18, accepted.
-* Aspiration windows start at 25 and widen 50, 100, 200 before the full window, instead of 60 and then the full window (bit 2^51): +22 +- 17, accepted.
-* The fifty-move rule (bit 2^48): the engine did not know it. It reads the halfmove clock from the FEN, counts it through the game and the search and scores 100 reversible plies as a draw. Not tested alone (it hardly shows at 20k nodes), only inside the bundle.
-* Together: +34 +- 22 over 7.2, accepted. Default Features 3250499990323151; the option's maximum is now 2^53 - 1.
-* Tried and left off: pawnless-endgame scaling (2^50, 0.0 +- 15.8).
-
 ## APEX-Z 7.2
 
 Four search fixes, found by an audit of the search and tested one at a time with fastchess (balanced openings, 20k nodes per move, 1 thread, SPRT [0, 12] Elo), then together. Default `Features` is now 13537758150607.

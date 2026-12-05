@@ -100,20 +100,3 @@ Not done yet: node-fraction time scaling (cannot be tested at fixed nodes), non-
 | ProbCut | 2^23 | 1150 | -10.9 +- 16.1 (H0 accepted) | off |
 | tempo bonus | 2^26 | 608 | -24.6 +- 22.0 (H0 accepted) | off |
 | threat terms (pieces attacked by pawns or hanging) | 2^27 | 1200 + 1200 (two opening seeds) | +13.6 +- 15.7 and +12.2 +- 15.9, about +13 +- 11 together | undecided, stays off (release rule: SPRT must accept) |
-
-## Round 4 (2026-12-05): what the new audit and the other engines suggested (fastchess, 20k nodes, SPRT [0, 12])
-Order matters: each row's base includes the accepted rows above it.
-
-| experiment | Features bit | games | Elo | decision |
-|---|---|---|---|---|
-| quiescence TT probe (Ethereal, Weiss, Sirius all do it) | 2^47 | 800 | +27.4 +- 19.5 | **accepted** |
-| quiescence TT store at depth 0, never over a deeper entry | 2^49 | 898 | +24.4 +- 17.9 | **accepted** |
-| scale down the score when the side ahead has no pawns and leads by less than 350 | 2^50 | 1200 | 0.0 +- 15.8 | off |
-| aspiration windows 25, 50, 100, 200, then full | 2^51 | 1038 | +22.5 +- 17.3 | **accepted** |
-| fifty-move rule (was missing) | 2^48 | in the bundle | | on |
-| bundle (2^47 + 2^48 + 2^49 + 2^51) against 7.2 | | 648 | +33.9 +- 22.2 | **accepted** |
-| the same bundle as the release binary, at 80k nodes | | 542 | +34.1 +- 21.4 | **accepted** |
-
-The bundle is less than the sum of its parts (+27, +24, +22), which is normal: the quiescence TT write makes the read worth more and aspiration re-searches both profit from a warm table.
-
-Audit notes. Read through `search` and `quiesce` again: the singular-search table write is correctly guarded, the repetition and TT code are fine. Still open: the position key includes the en passant square even when no capture is possible (transpositions after a double push are missed), `evaluate_tapered` has no scaling for opposite-coloured bishops, and node-fraction time management is untested.
