@@ -9,3 +9,7 @@ The interval is far too wide to say that 7.2 is stronger than 6.0: 100 games can
 # APEX-Z 7.2 plus threat terms (not released) vs APEX-Z 6.0 (200 games, same setup, other opening seed)
 
 66 wins, 52 losses, 82 draws, **53.5 %, +24 +- 34 Elo** (pentanomial [4, 23, 37, 27, 9]). The 7.5 target was 90 % (about +380 Elo); it was not reached. Both matches together (300 games) give about 52.8 %, roughly +20 Elo against 6.0.
+
+# APEX-Z 7.5 (released) vs APEX-Z 6.0, 200 games, same setup, third opening seed
+
+66 wins, 50 losses, 84 draws, **54.0 %, +28 +- 34 Elo** (pentanomial [4, 22, 37, 28, 9]). 7.5 is accepted over 7.2 by SPRT, but it is still nowhere near 90 % against 6.0: 6.0 and 7.x share the same evaluation, and the search gains found so far total well under 100 Elo.

@@ -26,7 +26,7 @@ It works in Arena, cutechess-cli, fastchess and Lichess bots. UCI options: `Thre
 
 * 7.5 over 7.2 (SPRT accepted at 20k nodes per move, fastchess, balanced openings): +34 +- 22 Elo for the four changes together; alone each was accepted too: quiescence TT probe +27 +- 20, quiescence TT store +24 +- 18, step-wise aspiration windows +22 +- 17; the fifty-move rule was missing and is checked only inside the bundle. Not released: the threat terms (+13 +- 11, never accepted), pawnless-endgame scaling (0 +- 16), ProbCut, a tempo bonus and the v8 terms (no gain). Confirmed at 80k nodes per move: +34 +- 21, accepted. A version is only released when it beats the previous one in an accepted SPRT.
 * 7.2 over 7.1: the four search fixes together measured +68 +- 32 Elo at 20k nodes and +105 +- 37 at 80k nodes (fastchess, balanced openings). The rejected experiments are in [SEARCH-ROADMAP.md](SEARCH-ROADMAP.md).
-* 7.2 against the 6.0 that was in this repository: 100 games, 51.5 %, +10 +- 57 Elo (inconclusive); the same games with the unreleased threat-term build: 200 games, 53.5 %, +24 +- 34. See [apexz_bench/RESULTS_7.2_vs_6.0.md](apexz_bench/RESULTS_7.2_vs_6.0.md).
+* 7.5 against the 6.0 that was in this repository: 66 wins, 50 losses, 84 draws in 200 games at 8 s + 0.08 s, 54.0 %, +28 +- 34 Elo. See [apexz_bench/RESULTS_7.2_vs_6.0.md](apexz_bench/RESULTS_7.2_vs_6.0.md).
 
 ## Files
 
