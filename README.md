@@ -26,7 +26,7 @@ It works in Arena, cutechess-cli, fastchess and Lichess bots. UCI options: `Thre
 
 * 7.5 over 7.2: the threat terms (pieces attacked by pawns or left hanging) measured +13 +- 11 Elo over 2400 games at 20k nodes; ProbCut, a tempo bonus and the v8 evaluation terms measured no gain and stay off.
 * 7.2 over 7.1: the four search fixes together measured +68 +- 32 Elo at 20k nodes and +105 +- 37 at 80k nodes (fastchess, balanced openings). The rejected experiments are in [SEARCH-ROADMAP.md](SEARCH-ROADMAP.md).
-* 7.2 against the 6.0 that was in this repository: 34 wins, 31 losses, 35 draws in 100 games at 8 s + 0.08 s, +10 +- 57 Elo, which is inconclusive. See [apexz_bench/RESULTS_7.2_vs_6.0.md](apexz_bench/RESULTS_7.2_vs_6.0.md).
+* 7.5 against the 6.0 that was in this repository: 66 wins, 52 losses, 82 draws in 200 games at 8 s + 0.08 s, 53.5 %, +24 +- 34 Elo (7.2 scored 51.5 % in 100 games). See [apexz_bench/RESULTS_7.2_vs_6.0.md](apexz_bench/RESULTS_7.2_vs_6.0.md).
 
 ## Files
 
