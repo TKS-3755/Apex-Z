@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/APEX--Z-7.2-blue" alt="version 7.2">
+  <img src="https://img.shields.io/badge/APEX--Z-7.5-blue" alt="version 7.5">
   <img src="https://img.shields.io/badge/UCI-chess%20engine-green" alt="UCI">
   <img src="https://img.shields.io/badge/written%20in-Zoomy-orange" alt="written in Zoomy">
 </p>
@@ -20,11 +20,11 @@ You need the Zoomy compiler (Python 3, nothing else):
     python3 Zoomy/zoomy.py Apex-Z.zmy --native -o apexz
     ./apexz               console game; type uci at the first prompt for UCI mode
 
-It works in Arena, cutechess-cli, fastchess and Lichess bots. UCI options: `Threads`, `Hash` (1 to 256 MB), `OwnBook`, `Features` (sum of feature bits, default 13537758150607; the bits are listed in the header of `Apex-Z.zmy`). Put `apexz_book.txt` (and optionally a Polyglot `book.bin`) next to the binary. `go nodes N` gives deterministic searches.
+It works in Arena, cutechess-cli, fastchess and Lichess bots. UCI options: `Threads`, `Hash` (1 to 256 MB), `OwnBook`, `Features` (sum of feature bits, default 3250499990323151; the bits are listed in the header of `Apex-Z.zmy`). Put `apexz_book.txt` (and optionally a Polyglot `book.bin`) next to the binary. `go nodes N` gives deterministic searches.
 
 ## Strength
 
-* Not released: the threat terms measured +13 +- 11 Elo over 2400 games (SPRT never accepted), ProbCut, a tempo bonus and the v8 evaluation terms measured no gain. A new version is only released when it beats the previous one in an accepted SPRT.
+* 7.5 over 7.2 (SPRT accepted at 20k nodes per move, fastchess, balanced openings): +34 +- 22 Elo for the four changes together; alone each was accepted too: quiescence TT probe +27 +- 20, quiescence TT store +24 +- 18, step-wise aspiration windows +22 +- 17; the fifty-move rule was missing and is checked only inside the bundle. Not released: the threat terms (+13 +- 11, never accepted), pawnless-endgame scaling (0 +- 16), ProbCut, a tempo bonus and the v8 terms (no gain). Confirmed at 80k nodes per move: +34 +- 21, accepted. A version is only released when it beats the previous one in an accepted SPRT.
 * 7.2 over 7.1: the four search fixes together measured +68 +- 32 Elo at 20k nodes and +105 +- 37 at 80k nodes (fastchess, balanced openings). The rejected experiments are in [SEARCH-ROADMAP.md](SEARCH-ROADMAP.md).
 * 7.2 against the 6.0 that was in this repository: 100 games, 51.5 %, +10 +- 57 Elo (inconclusive); the same games with the unreleased threat-term build: 200 games, 53.5 %, +24 +- 34. See [apexz_bench/RESULTS_7.2_vs_6.0.md](apexz_bench/RESULTS_7.2_vs_6.0.md).
 
