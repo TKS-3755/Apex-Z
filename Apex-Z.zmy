@@ -3217,9 +3217,10 @@ define quiesce with ply and alpha and beta and side:
     Let a number be called score
     Let a number be called gain
     Let a number be called victim
-    Let numbers be called slot_t, qkey, ent, tt_ok, tt_bound, tt_sc and alpha0
+    Let numbers be called slot_t, qkey, ent, tt_ok, tt_bound, tt_sc, alpha0 and qn
     add 1 to nodes
     set alpha0 to alpha
+    set qn to 0
     set nn_stm to side
     set stand to side * evaluate_q(side, alpha, beta)
     set qchk to 0
@@ -3234,6 +3235,8 @@ define quiesce with ply and alpha and beta and side:
     if ply is at least max_ply:
         give back stand
     if stand is at least beta and qchk is 0:
+        if feature(576460752303423488) is 1 and stand is less than 70000 and stand is greater than -70000:
+            give back floor of ((stand + beta) / 2)
         give back stand
     if use(256) is 1 and stand + 1000 is less than alpha and qchk is 0:
         give back alpha
@@ -3305,6 +3308,9 @@ define quiesce with ply and alpha and beta and side:
                 if (item victim of piece_value) is less than (item gain of piece_value):
                     if see(src, dst) is less than 0:
                         skip
+        if feature(1152921504606846976) is 1 and qchk is 0 and qn is at least 3:
+            stop
+        add 1 to qn
         call apply_move with ply and src and dst
         set score to 0 - quiesce(ply + 1, 0 - beta, 0 - alpha, 0 - side)
         call undo_move with ply and src and dst
@@ -5820,6 +5826,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     Let a number be called m0
     Let a number be called m1
     Let a number be called tbw
+    Let a number be called lmrd
     Let a number be called rbeta
     Let a number be called pc_n
     Let a number be called pc_i
@@ -5907,6 +5914,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     set tt_d to 0
     set tt_bound to 3
     set tt_sc to 0
+    set tt_ok to 0
     if (depth is at least 2 or (depth is 1 and feature(274877906944) is 1)) and use(1) is 1:
         set slot_t to (key mod tt_buckets) * 2
         set ent to item slot_t of tt_a
@@ -5946,6 +5954,8 @@ define search with ply and depth and alpha and beta and side and nullok:
     (probably unimportant, so search it a ply shallower)
     if feature(4) is 1 and tt_best is 0 and depth is at least 5:
         subtract 1 from depth
+    else if feature(144115188075855872) is 1 and feature(4) is 1 and tt_best is 0 and depth is at least 3:
+        subtract 1 from depth
 
     (--- pruning before looking at any move ---)
     set stand to 0
@@ -5963,6 +5973,10 @@ define search with ply and depth and alpha and beta and side and nullok:
                 add 16384 to corr_i
             add floor of ((item corr_i of corr_hist) / 256) to stand
         set item ply of ev_stack to stand
+        if feature(36028797018963968) is 1 and tt_ok is 1 and tt_sc is greater than -70000 and tt_sc is less than 70000:
+            (a stored score that the bound allows is a better guess than the static evaluation)
+            if tt_bound is 0 or (tt_bound is 1 and tt_sc is greater than stand) or (tt_bound is 2 and tt_sc is less than stand):
+                set stand to tt_sc
         set rfp_d to 3
         set rfp_m to 120
         if feature(2097152) is 1 or feature(4398046511104) is 1:
@@ -5979,6 +5993,8 @@ define search with ply and depth and alpha and beta and side and nullok:
             if (feature(2097152) is 1 or feature(4398046511104) is 1) and improving is 1:
                 add 40 to gain
             if gain is at least beta:
+                if feature(18014398509481984) is 1:
+                    give back floor of ((gain + beta) / 2)
                 give back gain
         if use(4) is 1 and depth is at most 2 and stand + (300 * depth) is less than alpha:
             set score to quiesce(ply, alpha - 1, alpha, side)
@@ -6013,6 +6029,8 @@ define search with ply and depth and alpha and beta and side and nullok:
     if feature(256) is 1 and ply is greater than 1 and depth is at least 8 and tt_best is not 0 and item ply of excl is 0:
         if tt_bound is less than 2 and tt_d is at least depth - 3 and tt_sc is greater than -70000 and tt_sc is less than 70000:
             set sbeta to tt_sc - (2 * depth)
+            if feature(4611686018427387904) is 1:
+                set sbeta to tt_sc - depth
             set item ply of excl to tt_best
             set score to search(ply, floor of ((depth - 1) / 2), sbeta - 1, sbeta, side, 0)
             set item ply of excl to 0
@@ -6202,6 +6220,12 @@ define search with ply and depth and alpha and beta and side and nullok:
             if use(32) is 1 and depth is at most 3 and played is at least lmp_n:
                 skip
 
+        if feature(9007199254740992) is 1 and quiet is 1 and checked is 0 and played is greater than 0 and ply is greater than 1 and pruning is not 0 and depth is at most 8 and played is at most 63 and best is greater than -70000:
+            set lmrd to depth - 1 - (item ((depth * 64) + played) of lmr)
+            if lmrd is less than 0:
+                set lmrd to 0
+            if stand + 90 + (70 * lmrd) is at most alpha:
+                skip
         if feature(17592186044416) is 1 and quiet is 1 and checked is 0 and played is greater than 0 and ply is greater than 1 and pruning is not 0 and depth is at most 4 and best is greater than -70000:
             set hslot to (src * 120) + dst
             if item hslot of history is less than 0 - (450 * depth):
@@ -6293,6 +6317,9 @@ define search with ply and depth and alpha and beta and side and nullok:
                     add item lb of lmr_adj to cut
                 if feature(34359738368) is 1 and cut is at least 2:
                     subtract 1 from cut
+                if feature(72057594037927936) is 1 and cut is at least 1:
+                    if in_check(0 - side) is 1:
+                        subtract 1 from cut
                 if feature(2147483648) is 1 and my_cut is 1:
                     add 1 to cut
                 if feature(4294967296) is 1 and tt_best is not 0:
@@ -8743,7 +8770,7 @@ routine read_token:
                 set lc to c + 32
             set tok_hash to ((tok_hash * 131) + lc) mod 2147483647
             if c is at least 48 and c is at most 57:
-                if tok_num is less than 1000000000000000:
+                if tok_num is less than 1000000000000000000:
                     set tok_num to (tok_num * 10) + (c - 48)
             else if c is 45 and tok_len is 0:
                 set tok_sign to -1
@@ -8770,7 +8797,7 @@ routine uci_hello:
     print "option name Threads type spin default ", ncores, " min 1 max 1024"
     print "option name OwnBook type check default true"
     print "option name Hash type spin default 64 min 1 max 256"
-    print "option name Features type spin default 3250499990323151 min 0 max 9007199254740991"
+    print "option name Features type spin default 3250499990323151 min 0 max 9223372036854775807"
     print "option name SyzygyPath type string default <empty>"
     print "option name SyzygyProbeDepth type spin default 1 min 1 max 100"
     print "option name SyzygyProbeLimit type spin default 7 min 0 max 7"
