@@ -137,6 +137,7 @@ Create an array named b2m with 64 slots
 Create an array named excl with 72 slots
 Create an array named hm_at with 80 slots
 Let a number be called hm_game
+Let numbers be called promo_ov and best_promo
 Create an array named ev_stack with 72 slots
 (positions of the real game)
 Create an array named game_keys with 512 slots
@@ -2969,8 +2970,12 @@ define apply_move with ply and src and dst:
             set item i of castle to 0
     if moving is 1 and dst is at least 91:
         set final to 5
+        if promo_ov is not 0:
+            set final to promo_ov
     if moving is -1 and dst is at most 28:
         set final to -5
+        if promo_ov is not 0:
+            set final to 0 - promo_ov
     set item ply of u_special to special
     (keep the piece hash up to date)
     set item ply of u_hash to hash_pieces
@@ -6532,6 +6537,7 @@ define think with limit and side:
     Let a number be called r100
     Let a number be called unstable
     Let a number be called adelta
+    Let numbers be called pu_n, pu_i, pu_k, pu_sq, pu_su, pu_win, pu_dd, pu_src, pu_dst, pu_from, pu_to, pu_pk, pu_j and pu_prom
     Let a number be called t_eff
     Let a number be called qv
     set nodes to 0
@@ -6668,6 +6674,62 @@ define think with limit and side:
         finish
     store 1 in ctl at index 0
     wait for the workers
+    set best_promo to 0
+    if feature(4503599627370496) is 1 and nn_on is 0 and best_from is not 0 and reached_d is at least 4 and tb_root_on is 0:
+        (underpromotion: the search only knows queens.  For every promotion at the root, search the other)
+        (pieces a little shallower; take one when it is clearly better than the queen, and the move is)
+        (the chosen one or beats the chosen score.)
+        set pu_dd to reached_d - 1
+        if pu_dd is greater than 8:
+            set pu_dd to 8
+        set pu_win to -999999
+        set pu_from to 0
+        set pu_to to 0
+        set pu_pk to 0
+        call generate with 1 and side
+        set pu_n to item 1 of mv_count
+        for pu_i from 0 to pu_n - 1:
+            set pu_src to item pu_i of mv_from
+            set pu_dst to item pu_i of mv_to
+            if (item pu_src of board) is side and (pu_dst is at least 91 or pu_dst is at most 28):
+                set aborted to 0
+                set pu_sq to -999999
+                set pu_su to -999999
+                set pu_k to 2
+                for pu_j from 0 to 3:
+                    set pu_k to pu_j + 1
+                    if pu_j is 0:
+                        set pu_k to 5
+                    set promo_ov to pu_k
+                    call apply_move with 1 and pu_src and pu_dst
+                    set promo_ov to 0
+                    if in_check(side) is 0:
+                        set item 2 of hm_at to 0
+                        set item 2 of prev_move to 0
+                        set item 2 of ctx_at to 0
+                        set item 2 of is_cut to 0
+                        set score to 0 - search(2, pu_dd, -999999, 999999, 0 - side, 0)
+                        if aborted is 0:
+                            if pu_k is 5:
+                                set pu_sq to score
+                            else if score is greater than pu_su:
+                                set pu_su to score
+                                set pu_pk to pu_k
+                    call undo_move with 1 and pu_src and pu_dst
+                    if aborted is 1:
+                        stop
+                if aborted is 0 and pu_sq is greater than -999999 and pu_su is at least pu_sq + 25:
+                    if (pu_src is best_from and pu_dst is best_to) or pu_su is greater than last + 25:
+                        if pu_su - pu_sq is greater than pu_win:
+                            set pu_win to pu_su - pu_sq
+                            set pu_from to pu_src
+                            set pu_to to pu_dst
+                            set pu_prom to pu_pk
+        if pu_from is not 0:
+            set best_from to pu_from
+            set best_to to pu_to
+            set best_promo to pu_prom
+        set aborted to 0
     give back last
 
 (=============================================================================)
@@ -9133,10 +9195,15 @@ routine uci_go:
         call show_square with best_from
         call show_square with best_to
         set kind to item best_from of board
-        if kind is 1 and best_to is at least 91:
-            write "q"
-        if kind is -1 and best_to is at most 28:
-            write "q"
+        if kind is 1 and best_to is at least 91 or kind is -1 and best_to is at most 28:
+            if best_promo is 2:
+                write "n"
+            else if best_promo is 3:
+                write "b"
+            else if best_promo is 4:
+                write "r"
+            else:
+                write "q"
         print ""
 
 routine uci_loop:
