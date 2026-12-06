@@ -10,8 +10,6 @@
 
 **APEX-Z** is a UCI chess engine written entirely in [Zoomy](https://github.com/TKS-3755/Zoomy), a programming language with human-like syntax, and compiled to a single zero-dependency static x86-64 Linux binary of about 190 KB. Magic bitboards, principal-variation search with the usual pruning and reductions, a transposition table, Lazy SMP threads, Polyglot books, Syzygy tablebase probing and an optional NNUE.
 
-(This repository used to hold APEX-Z 6.0; that version is in the git history before this layout. APEX-Z now lives here on its own; it was developed inside the Zoomy repository until 7.2.)
-
 ## Build and run
 
 You need the Zoomy compiler (Python 3, nothing else):
