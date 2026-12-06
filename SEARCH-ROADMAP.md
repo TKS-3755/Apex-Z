@@ -131,3 +131,17 @@ Audit notes. Read through `search` and `quiesce` again: the singular-search tabl
 | quiescence stops after 3 moves outside check | 2^60 | 428 | -38.3 +- 26.7 (H0 accepted) | off |
 
 None of the eight helped. The cheap tuning ideas of strong engines are worth little here, which points at the evaluation (hand-written, shared with 6.0) as the limit.
+
+## Round 6: the evaluation (Texel tuning of the piece tables)
+
+Rounds 3 to 5 pointed at the evaluation. The piece values and tables of knights, bishops, rooks, queens and pawns were the same in the middlegame and the endgame (only the king was tapered), with steps of 5 centipawns. Fitting separate middlegame and endgame tables (768 numbers, material included) to game results with a logistic loss, pulled towards the old values, passed SPRT twice:
+
+| step | games | Elo vs previous | result |
+|---|---|---|---|
+| fit 1, no pull towards the old values | 228 | about -90 | H0 accepted (overfit) |
+| fit 1, light pull | 768 | +32.2 +- 22.4 | H1 accepted |
+| fit 2 on the games of the new engine only | 1200 | +11.3 +- 16.9 | open |
+| fit 2 on all 16000 games | 628 | +34.4 +- 22.4 | H1 accepted |
+| fit 3, tables and the mobility, pawn and rook terms, 24000 games | 1200 / 960 | +14.2 +- 16.4 / +1.5 +- 18.1 | open, not shipped |
+
+Each round the gain shrinks; the fit is limited by the labels (games at 5000 nodes) and by the hand-written terms around the tables. Against 6.0: 64 % over 200 games (7.5 before the tables: 54 %).
