@@ -20,8 +20,10 @@ else:
     np.save(cache, E); print("engine eval %.0fs" % (time.time() - t), flush=True)
 # tables of the engine ---------------------------------------------------------------------------------------
 tab = subprocess.run([eng], input="uci\ntabdump\nquit\n", capture_output=True, text=True).stdout
-W0 = np.zeros((2, 384))
+W0 = np.zeros((2, 384)); P0 = np.zeros((2, 17))
 for l in tab.splitlines():
+    if l.startswith("pe "):
+        _, i, a, b = l.split(); P0[0, int(i)] = int(a); P0[1, int(i)] = int(b)
     if l.startswith("tab "):
         _, i, a, b = l.split(); W0[0, int(i) - 64] = int(a); W0[1, int(i) - 64] = int(b)
 # features ----------------------------------------------------------------------------------------------------
@@ -38,8 +40,13 @@ for i, fen in enumerate(fens):
             p += {'n': 1, 'b': 1, 'r': 2, 'q': 4}.get(c, 0); f += 1
     ph[i] = min(24, p)
 A = sp.csr_matrix((v_, (r_, c_)), shape=(n, 384))
-def lin(W): return (A @ W[0] * ph + A @ W[1] * (24 - ph)) / 24
-rest = E - lin(W0)
+fc = posf + ".F.npy"
+if not os.path.exists(fc):
+    subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), "feats.py"), posf, fc], check=True)
+F = np.load(fc).astype(float)
+if os.environ.get("NOEXTRA"): F[:] = 0
+def lin(W, P): return (A @ W[0] * ph + A @ W[1] * (24 - ph) + (F @ P[0]) * ph + (F @ P[1]) * (24 - ph)) / 24
+rest = E - lin(W0, P0)
 print("rest: mean %.1f sd %.1f" % (rest.mean(), rest.std()), flush=True)
 # split ------------------------------------------------------------------------------------------------------
 rng = np.random.default_rng(1); perm = rng.permutation(n); nv = n // 10; va, tr = perm[:nv], perm[nv:]
@@ -52,17 +59,21 @@ def loss(Ew, s, idx, K=None):
 best = min((loss(E, s, tr), s) for s in range(150, 600, 10)); s = best[1]
 print("scale s=%d  loss(W0): train %.5f valid %.5f" % (s, best[0], loss(E, s, va)), flush=True)
 # fit: Adam on W, squared error, pull towards W0 -------------------------------------------------------------
-W = W0.copy(); m = np.zeros_like(W); vv = np.zeros_like(W); lr = 0.6
-At = A[tr]; pht = ph[tr]; rt = rest[tr]
+W = W0.copy(); P = P0.copy(); m = np.zeros_like(W); mP = np.zeros_like(P); vP = np.zeros_like(P); vv = np.zeros_like(W); lr = 0.6
+At = A[tr]; pht = ph[tr]; rt = rest[tr]; Ft = F[tr]
 t_t = (LAMB * res[tr] + (1 - LAMB) * sig(sc[tr] / s))
 for it in range(1, 601):
-    Ew = rt + (At @ W[0] * pht + At @ W[1] * (24 - pht)) / 24
+    Ew = rt + (At @ W[0] * pht + At @ W[1] * (24 - pht) + (Ft @ P[0]) * pht + (Ft @ P[1]) * (24 - pht)) / 24
     pr = sig(Ew / s)
     g = -2 * (t_t - pr) * pr * (1 - pr) / s / len(tr)          # d loss / d Ew
     G = np.stack([At.T @ (g * pht / 24), At.T @ (g * (24 - pht) / 24)]) + 2 * REG * (W - W0) / len(tr)
+    GP = np.stack([Ft.T @ (g * pht / 24), Ft.T @ (g * (24 - pht) / 24)]) + 2 * REG * (P - P0) / len(tr)
+    mP = .9 * mP + .1 * GP; vP = .999 * vP + .001 * GP * GP
+    P -= lr * (mP / (1 - .9 ** it)) / (np.sqrt(vP / (1 - .999 ** it)) + 1e-12) * (1 if it < 400 else .3) * 0.2
     m = .9 * m + .1 * G; vv = .999 * vv + .001 * G * G
     W -= lr * (m / (1 - .9 ** it)) / (np.sqrt(vv / (1 - .999 ** it)) + 1e-12) * (1 if it < 400 else .3)
     if it % 100 == 0:
-        Ev = rest + lin(W)
+        Ev = rest + lin(W, P)
         print("it %d train %.5f valid %.5f  mean|dW| %.1f" % (it, loss(Ev, s, tr), loss(Ev, s, va), np.abs(W - W0).mean()), flush=True)
-np.savez(out, W=W, W0=W0, s=s)
+print("P0", P0.round(1).tolist()); print("P ", P.round(1).tolist())
+np.savez(out, W=W, W0=W0, P=P, P0=P0, s=s)
