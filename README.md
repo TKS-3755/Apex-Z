@@ -15,8 +15,10 @@
 You need the Zoomy compiler (Python 3, nothing else):
 
     git clone https://github.com/TKS-3755/Zoomy
-    python3 Zoomy/zoomy.py Apex-Z.zmy --native -o apexz
+    python3 Zoomy/zoomy.py Apex-Z.zmy --native --layout apexz.layout -o apexz
     ./apexz               console game; type uci at the first prompt for UCI mode
+
+`--layout apexz.layout` (Zoomy 8.3 or newer) packs the functions the search runs all the time at the start of the binary, where they fit the CPU's instruction cache; it only moves code, so every search gives the same nodes and moves. Make a fresh file with `python3 Zoomy/tools/hot_layout.py Apex-Z.zmy input.txt apexz.layout` (needs valgrind). Without it the build still works, a few percent slower.
 
 It works in Arena, cutechess-cli, fastchess and Lichess bots. UCI options: `Threads`, `Hash` (1 to 256 MB), `OwnBook`, `Features` (sum of feature bits, default 13537758150607; the bits are listed in the header of `Apex-Z.zmy`). Put `apexz_book.txt` (and optionally a Polyglot `book.bin`) next to the binary. `go nodes N` gives deterministic searches.
 
