@@ -176,6 +176,13 @@ Create an array named tun_mg with 512 slots
 Create an array named tun_eg with 512 slots
 (Zoomy chess 7.6: the other linear terms, one mg and one eg value each: 0 doubled pawn, 1 isolated pawn, 2 rook on an open file, 3 rook on a half-open file, 4 rook on the seventh, 5 to 8 mobility per square for knight, bishop, rook, queen, 9 to 16 passed pawn by rank.  pe_ are the ones in use, pt_ the tuned ones.)
 Create an array named pe_mg with 32 slots
+(Zoomy chess 7.6: ideas from the books of Capablanca, Lasker, Nimzowitsch and others as counts, white minus black, in eb_cnt; weights be_mg and be_eg per term, fitted on game results; feature 2^61 switches the counting on.  0 knight on an outpost, 1 bishop on an outpost, 2 own pawns on the bishop's colour, 3 of them blocked, 4 rook behind an own passed pawn, 5 rook behind an enemy passed pawn, 6 passed pawn defended by a pawn, 7 passed pawn with a free square ahead, 9 enemy king minus own king distance to own passed pawns, 10 the same times the rank, 11 12 13 knights, rooks, bishops times all pawns on the board, 14 pawn pairs side by side, 15 pawns defended by a pawn, 16 backward pawns, 18 19 enemy pawns near the king, 20 own pawns on the four centre squares, 21 22 attacks on the four and sixteen centre squares, 23 safe squares in the own centre, 24 minor pieces still on the back rank, 25 minor pieces defended by a pawn, 26 doubled rooks, 27 pawn islands, 30 the side to move.)
+Create an array named eb_cnt with 32 slots
+Create an array named bt_mg with 32 slots
+Create an array named bt_eg with 32 slots
+Create an array named bk_msk with 32 slots
+Create an array named bk_beh with 16 slots
+Create an array named bk_pass with 2 slots
 Create an array named pe_eg with 32 slots
 Create an array named pt_mg with 32 slots
 Create an array named pt_eg with 32 slots
@@ -320,6 +327,349 @@ define ln_of with x:
         add term / ((2 * j) + 1) to total
         set term to (term * y2) / 1000000
     give back (k * 693147) + (2 * total)
+
+(Written for Zoomy chess 7.6: the terms of the chess books, as counts.)
+routine init_book:
+    Let a number be called i
+    Let a number be called j
+    Let a number be called x
+    Let a number be called y
+    set x to 0
+    set y to 0
+    for i from 0 to 63:
+        set j to floor of (i / 8) + (i mod 8)
+        if j mod 2 is 0:
+            bitwise or x with item i of sqbb
+        else:
+            bitwise or y with item i of sqbb
+    set item 0 of bk_msk to x
+    set item 1 of bk_msk to y
+    set x to 0
+    set y to 0
+    for i from 0 to 63:
+        set j to floor of (i / 8)
+        if i mod 8 is at least 3 and i mod 8 is at most 4 and j is at least 3 and j is at most 4:
+            bitwise or x with item i of sqbb
+        if i mod 8 is at least 2 and i mod 8 is at most 5 and j is at least 2 and j is at most 5:
+            bitwise or y with item i of sqbb
+    set item 2 of bk_msk to x
+    set item 3 of bk_msk to y
+    set x to 0
+    set y to 0
+    for i from 0 to 63:
+        set j to floor of (i / 8)
+        if i mod 8 is at least 2 and i mod 8 is at most 5 and j is at least 1 and j is at most 3:
+            bitwise or x with item i of sqbb
+        if i mod 8 is at least 2 and i mod 8 is at most 5 and j is at least 4 and j is at most 6:
+            bitwise or y with item i of sqbb
+    set item 4 of bk_msk to x
+    set item 5 of bk_msk to y
+    for i from 0 to 7:
+        set x to 0
+        for j from 0 to i:
+            bitwise or x with item j of rankmask
+        set item i of bk_beh to x
+        set x to 0
+        for j from i to 7:
+            bitwise or x with item j of rankmask
+        set item (8 + i) of bk_beh to x
+
+routine eval_book:
+    Let a number be called col
+    Let a number be called sg
+    Let a number be called j
+    Let a number be called cnt
+    Let a number be called own_p
+    Let a number be called foe_p
+    Let a number be called kn
+    Let a number be called bi
+    Let a number be called ro
+    Let a number be called own_pat
+    Let a number be called foe_pat
+    Let a number be called span
+    Let a number be called x
+    Let a number be called y
+    Let a number be called b
+    Let a number be called c
+    Let a number be called s
+    Let a number be called sp
+    Let a number be called f
+    Let a number be called r
+    Let a number be called rel
+    Let a number be called occ
+    Let a number be called totp
+    Let a number be called pss
+    Let a number be called ks_o
+    Let a number be called ks_f
+    Let a number be called kb
+    Let a number be called dx
+    Let a number be called dy
+    Let a number be called d_o
+    Let a number be called d_f
+    Let a number be called cm
+    Let a number be called fr
+    Let a number be called isl
+    Let a number be called prev
+    for j from 0 to 31:
+        set item j of eb_cnt to 0
+    set occ to item 2 of bbo
+    set x to item 7 of bbp
+    bitwise or x with item 5 of bbp
+    count the set bits of x and store the result in totp
+    for col from 0 to 1:
+        set sg to 1
+        if col is 1:
+            set sg to -1
+        set pss to 0
+        set b to item (6 + sg) of bbp
+        while b is not 0:
+            count the trailing zeros of b and store the result in s
+            clear the lowest bit of b
+            set x to item (6 - sg) of bbp
+            bitwise and x with item ((col * 64) + s) of passmask
+            if x is 0:
+                bitwise or pss with item s of sqbb
+        set item col of bk_pass to pss
+    for col from 0 to 1:
+        set sg to 1
+        set kb to item 12 of bbp
+        set ks_f to 0
+        if col is 1:
+            set sg to -1
+            set kb to item 0 of bbp
+        count the trailing zeros of kb and store the result in ks_o
+        set kb to item 0 of bbp
+        if col is 1:
+            set kb to item 12 of bbp
+        count the trailing zeros of kb and store the result in ks_f
+        set own_p to item (6 + sg) of bbp
+        set foe_p to item (6 - sg) of bbp
+        set kn to item (6 + (2 * sg)) of bbp
+        set bi to item (6 + (3 * sg)) of bbp
+        set ro to item (6 + (4 * sg)) of bbp
+        set own_pat to item col of ev_pat
+        set foe_pat to item (1 - col) of ev_pat
+        set pss to item col of bk_pass
+        (the squares the enemy pawns can still attack)
+        set span to foe_pat
+        set c to span
+        if col is 0:
+            logical shift c right by 8 bits
+            bitwise or span with c
+            set c to span
+            logical shift c right by 16 bits
+            bitwise or span with c
+            set c to span
+            logical shift c right by 32 bits
+            bitwise or span with c
+        else:
+            shift c left by 8 bits
+            bitwise or span with c
+            set c to span
+            shift c left by 16 bits
+            bitwise or span with c
+            set c to span
+            shift c left by 32 bits
+            bitwise or span with c
+        set x to own_pat
+        bitwise and not x with span
+        set y to 0
+        if col is 0:
+            bitwise or y with item 3 of rankmask
+            bitwise or y with item 4 of rankmask
+            bitwise or y with item 5 of rankmask
+        else:
+            bitwise or y with item 2 of rankmask
+            bitwise or y with item 3 of rankmask
+            bitwise or y with item 4 of rankmask
+        bitwise and x with y
+        set y to kn
+        bitwise and y with x
+        count the set bits of y and store the result in cnt
+        add cnt * sg to item 0 of eb_cnt
+        set y to bi
+        bitwise and y with x
+        count the set bits of y and store the result in cnt
+        add cnt * sg to item 1 of eb_cnt
+        (bad bishops: own pawns on the colour of the bishop, and those that are blocked)
+        set x to occ
+        if col is 0:
+            logical shift x right by 8 bits
+        else:
+            shift x left by 8 bits
+        bitwise and x with own_p
+        set b to bi
+        while b is not 0:
+            count the trailing zeros of b and store the result in s
+            clear the lowest bit of b
+            set cm to item 1 of bk_msk
+            set y to item s of sqbb
+            bitwise and y with item 0 of bk_msk
+            if y is not 0:
+                set cm to item 0 of bk_msk
+            set y to own_p
+            bitwise and y with cm
+            count the set bits of y and store the result in cnt
+            add cnt * sg to item 2 of eb_cnt
+            set y to x
+            bitwise and y with cm
+            count the set bits of y and store the result in cnt
+            add cnt * sg to item 3 of eb_cnt
+        (rooks behind passed pawns, doubled rooks)
+        set b to ro
+        while b is not 0:
+            count the trailing zeros of b and store the result in s
+            clear the lowest bit of b
+            set f to s mod 8
+            set y to ro
+            bitwise and y with item f of filemask
+            count the set bits of y and store the result in cnt
+            if cnt is at least 2:
+                add sg to item 26 of eb_cnt
+            set y to pss
+            bitwise and y with item f of filemask
+            if y is not 0:
+                count the trailing zeros of y and store the result in sp
+                if (col is 0 and s is less than sp) or (col is 1 and s is greater than sp):
+                    add sg to item 4 of eb_cnt
+            set y to item (1 - col) of bk_pass
+            bitwise and y with item f of filemask
+            if y is not 0:
+                count the trailing zeros of y and store the result in sp
+                if (col is 0 and s is greater than sp) or (col is 1 and s is less than sp):
+                    add sg to item 5 of eb_cnt
+        (passed pawns: defended, free path, the kings)
+        set y to pss
+        bitwise and y with own_pat
+        count the set bits of y and store the result in cnt
+        add cnt * sg to item 6 of eb_cnt
+        set x to occ
+        if col is 0:
+            logical shift x right by 8 bits
+        else:
+            shift x left by 8 bits
+        set y to pss
+        bitwise and not y with x
+        count the set bits of y and store the result in cnt
+        add cnt * sg to item 7 of eb_cnt
+        set b to pss
+        while b is not 0:
+            count the trailing zeros of b and store the result in sp
+            clear the lowest bit of b
+            set r to floor of (sp / 8)
+            set rel to r
+            if col is 1:
+                set rel to 7 - r
+            set dx to (ks_o mod 8) - (sp mod 8)
+            if dx is less than 0:
+                set dx to 0 - dx
+            set dy to floor of (ks_o / 8) - r
+            if dy is less than 0:
+                set dy to 0 - dy
+            if dy is greater than dx:
+                set dx to dy
+            set d_o to dx
+            set dx to (ks_f mod 8) - (sp mod 8)
+            if dx is less than 0:
+                set dx to 0 - dx
+            set dy to floor of (ks_f / 8) - r
+            if dy is less than 0:
+                set dy to 0 - dy
+            if dy is greater than dx:
+                set dx to dy
+            set d_f to dx
+            add (d_f - d_o) * sg to item 9 of eb_cnt
+            add (d_f - d_o) * rel * sg to item 10 of eb_cnt
+        (pieces against the number of pawns)
+        count the set bits of kn and store the result in cnt
+        add cnt * totp * sg to item 11 of eb_cnt
+        count the set bits of ro and store the result in cnt
+        add cnt * totp * sg to item 12 of eb_cnt
+        count the set bits of bi and store the result in cnt
+        add cnt * totp * sg to item 13 of eb_cnt
+        (pawn pairs side by side, pawns defended by a pawn)
+        set x to own_p
+        shift x left by 1 bits
+        bitwise and not x with item 0 of filemask
+        bitwise and x with own_p
+        count the set bits of x and store the result in cnt
+        add cnt * sg to item 14 of eb_cnt
+        set x to own_p
+        bitwise and x with own_pat
+        count the set bits of x and store the result in cnt
+        add cnt * sg to item 15 of eb_cnt
+        (backward pawns and pawn islands)
+        set b to own_p
+        set isl to 0
+        set prev to 0
+        while b is not 0:
+            count the trailing zeros of b and store the result in s
+            clear the lowest bit of b
+            set f to s mod 8
+            set r to floor of (s / 8)
+            set x to 0
+            if f is at least 1:
+                bitwise or x with item (f - 1) of filemask
+            if f is at most 6:
+                bitwise or x with item (f + 1) of filemask
+            bitwise and x with own_p
+            if col is 0:
+                bitwise and x with item r of bk_beh
+            else:
+                bitwise and x with item (8 + r) of bk_beh
+            if x is 0:
+                set y to item (s + (8 * sg)) of sqbb
+                bitwise and y with foe_pat
+                if y is not 0:
+                    add sg to item 16 of eb_cnt
+        for f from 0 to 7:
+            set x to own_p
+            bitwise and x with item f of filemask
+            if x is not 0 and prev is 0:
+                add 1 to isl
+            set prev to 0
+            if x is not 0:
+                set prev to 1
+        add isl * sg to item 27 of eb_cnt
+        (enemy pawns coming at the king)
+        set b to foe_p
+        while b is not 0:
+            count the trailing zeros of b and store the result in s
+            clear the lowest bit of b
+            set dx to (s mod 8) - (ks_o mod 8)
+            set dy to (floor of (s / 8) - floor of (ks_o / 8)) * sg
+            if dx is at least -1 and dx is at most 1 and dy is at least 1 and dy is at most 3:
+                add sg to item 18 of eb_cnt
+                if dy is at most 2:
+                    add sg to item 19 of eb_cnt
+        (the centre)
+        set x to own_p
+        bitwise and x with item 2 of bk_msk
+        count the set bits of x and store the result in cnt
+        add cnt * sg to item 20 of eb_cnt
+        set x to item col of ev_aa
+        bitwise and x with item 2 of bk_msk
+        count the set bits of x and store the result in cnt
+        add cnt * sg to item 21 of eb_cnt
+        set x to item col of ev_aa
+        bitwise and x with item 3 of bk_msk
+        count the set bits of x and store the result in cnt
+        add cnt * sg to item 22 of eb_cnt
+        set x to item (4 + col) of bk_msk
+        bitwise and not x with foe_pat
+        count the set bits of x and store the result in cnt
+        add cnt * sg to item 23 of eb_cnt
+        (minor pieces at home and defended by a pawn)
+        set x to kn
+        bitwise or x with bi
+        set y to x
+        bitwise and y with item (col * 7) of rankmask
+        count the set bits of y and store the result in cnt
+        add cnt * sg to item 24 of eb_cnt
+        bitwise and x with own_pat
+        count the set bits of x and store the result in cnt
+        add cnt * sg to item 25 of eb_cnt
+    set item 30 of eb_cnt to nn_stm
 
 (Written by tune.py / apply_tune.py: the tuned mg and eg tables, material included.)
 routine init_tuned:
@@ -3231,6 +3581,15 @@ define evaluate_tapered:
             add 25 * cnt to e_g
             add e_m * sg to ev_mg
             add e_g * sg to ev_eg
+    if feature(2305843009213693952) is 1:
+        run eval_book
+        set e_m to 0
+        set e_g to 0
+        for col from 0 to 31:
+            add (item col of eb_cnt) * (item col of bt_mg) to e_m
+            add (item col of eb_cnt) * (item col of bt_eg) to e_g
+        add floor of (e_m / 8) to ev_mg
+        add floor of (e_g / 8) to ev_eg
     if feature(134217728) is 1:
         (threats: pieces hit by a pawn, and pieces that are attacked and not defended)
         for col from 0 to 1:
@@ -10143,6 +10502,12 @@ routine uci_loop:
             for i from 0 to 16:
                 print "pe ", i, " ", item i of pe_mg, " ", item i of pe_eg
             run uci_flush
+        else if tok_hash is 995309964:
+            set nn_stm to uside
+            print "evterms ", evaluate_hce()
+            run eval_book
+            print "terms ", item 0 of eb_cnt, " ", item 1 of eb_cnt, " ", item 2 of eb_cnt, " ", item 3 of eb_cnt, " ", item 4 of eb_cnt, " ", item 5 of eb_cnt, " ", item 6 of eb_cnt, " ", item 7 of eb_cnt, " ", item 8 of eb_cnt, " ", item 9 of eb_cnt, " ", item 10 of eb_cnt, " ", item 11 of eb_cnt, " ", item 12 of eb_cnt, " ", item 13 of eb_cnt, " ", item 14 of eb_cnt, " ", item 15 of eb_cnt, " ", item 16 of eb_cnt, " ", item 17 of eb_cnt, " ", item 18 of eb_cnt, " ", item 19 of eb_cnt, " ", item 20 of eb_cnt, " ", item 21 of eb_cnt, " ", item 22 of eb_cnt, " ", item 23 of eb_cnt, " ", item 24 of eb_cnt, " ", item 25 of eb_cnt, " ", item 26 of eb_cnt, " ", item 27 of eb_cnt, " ", item 28 of eb_cnt, " ", item 29 of eb_cnt, " ", item 30 of eb_cnt
+            run uci_flush
         else if tok_hash is 87287233:
             set nn_stm to uside
             print "hceval ", uside * evaluate_hce()
@@ -10174,6 +10539,7 @@ action start:
     run init_tuned
     run eval_tables
     run init_bitboards
+    run init_book
     run init_eval_masks
     run init_polyglot
     run tb_init_tables

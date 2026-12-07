@@ -145,3 +145,14 @@ Rounds 3 to 5 pointed at the evaluation. The piece values and tables of knights,
 | fit 3, tables and the mobility, pawn and rook terms, 24000 games | 1200 / 960 | +14.2 +- 16.4 / +1.5 +- 18.1 | open, not shipped |
 
 Each round the gain shrinks; the fit is limited by the labels (games at 5000 nodes) and by the hand-written terms around the tables. Against 6.0: 64 % over 200 games (7.5 before the tables: 54 %).
+
+## Round 7: the ideas of the chess books as evaluation terms
+
+Capablanca (*Chess Fundamentals*) and E. Lasker (*Chess Strategy*) were read for principles that can be counted in a position. Most were already in the engine (bishop pair, rooks on open files and the seventh, passed pawns, king shelter, mobility, centralisation, king activity in the endgame, material imbalances). The rest became 28 counts (bit 2^61; weights fitted by logistic regression on 1.8 million quiet positions from 24000 self-play games).
+
+| fit | valid loss | SPRT vs 7.5 | result |
+|---|---|---|---|
+| tables and all terms, 600000 positions | 0.1127 to 0.1112 (tables alone 0.1119) | 874 games, -16.3 +- 19.2 | H0 accepted |
+| tables frozen, 21 structural terms, 1.8 M positions | 0.11422 to 0.11409 | 1280 games, +6.5 +- 14.9 | open, not shipped |
+
+The terms are mostly redundant with what the engine already has, and counting them costs 0.35 us per evaluation (about 10 % of the nodes per second). A tuned table per piece and square was worth far more than all of them together.
