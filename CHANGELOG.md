@@ -2,6 +2,21 @@
 
 The engine version is in the header of `Apex-Z.zmy`, the UCI name (`id name`), the console banner, `README.md` and `docs/APEX-Z.md`; `tests/test_versions.py` fails when they disagree. Built with the Zoomy compiler (github.com/TKS-3755/Zoomy).
 
+## APEX-Z 7.5
+
+Found by reading the whole search again and comparing it with Ethereal, Weiss and Sirius; every change was a Features bit first and tested against the version before it (fastchess, 20k nodes per move, UHO openings, SPRT [0, 12]):
+
+* Quiescence search reads the transposition table (bit 2^47): +27 +- 20, accepted.
+* Quiescence search writes depth-0 entries, never over a deeper one (bit 2^49): +24 +- 18, accepted.
+* Aspiration windows start at 25 and widen 50, 100, 200 before the full window, instead of 60 and then the full window (bit 2^51): +22 +- 17, accepted.
+* The fifty-move rule (bit 2^48): the engine did not know it. It reads the halfmove clock from the FEN, counts it through the game and the search and scores 100 reversible plies as a draw. Not tested alone (it hardly shows at 20k nodes), only inside the bundle.
+* Together: +34 +- 22 over 7.2, accepted. Default Features 3250499990323151; the option's maximum is now 2^53 - 1.
+* Tried and left off: pawnless-endgame scaling (2^50, 0.0 +- 15.8).
+* Texel-tuned piece tables (bit 2^58): the knight, bishop, rook and queen values and tables were the same in the middlegame and the endgame; now every piece has its own middlegame and endgame table, material included, fitted by logistic regression to the results of self-play games (8000 games at 5000 nodes per move, 600000 quiet positions, pulled towards the old values). Round 1: +32 +- 22 over 7.5 without it (accepted); round 2, refit on 16000 games: +34 +- 22 over round 1 (accepted); round 3 and a fit of mobility, pawn and rook terms as well: +1 to +14, not accepted, left at their old values (the pe_/pt_ arrays are in, with the old numbers). Without regularisation the fit overfits and loses (37 %).
+* Match against 6.0 (8+0.08, 200 games, same openings as before): 7.5 with the tables scores 64.0 % (+100 +- 45 Elo; 108 wins, 52 losses, 40 draws), 7.5 without them 54 %. The 90 % release rule is not met, so 7.5 stays on this branch.
+* Default Features 291480876142034895 (was 3250499990323151 + 2^58). Fixed: the tuned tables load when the default is used, not only when Features is set.
+* `tools/extract.py`, `tune.py`, `feats.py`, `apply_tune.py`: games to positions, the fit, the position features and writing the tables into Apex-Z.zmy.
+
 ## APEX-Z 7.2
 
 Four search fixes, found by an audit of the search and tested one at a time with fastchess (balanced openings, 20k nodes per move, 1 thread, SPRT [0, 12] Elo), then together. Default `Features` is now 13537758150607.

@@ -1,6 +1,6 @@
 from now on, use integers instead of floats
 (=============================================================================)
-(                  APEX-Z  - v7.2 : NATIVE ZOOMY CHESS ENGINE                  )
+(                  APEX-Z  - v7.5 : NATIVE ZOOMY CHESS ENGINE                  )
 (          Compiles to a zero-dependency static x86-64 Linux ELF              )
 (                                                                             )
 (  Versions, oldest first.  CHANGELOG.md at the top of the repository has more.)
@@ -28,13 +28,21 @@ from now on, use integers instead of floats
 (        the TT is used one ply earlier (+25), reverse futility prunes to 8    )
 (        plies (+30) and late move pruning halves when the eval is not rising  )
 (        (+25); together +68 at 20k nodes.  See SEARCH-ROADMAP.md.             )
+(  v7.5  four changes: the quiescence search reads the transposition table    )
+(        (bit 2^47, SPRT +27 +- 20), writes it (2^49, +24 +- 18), aspiration  )
+(        windows widen step by step (2^51, +22 +- 17), and the fifty-move rule)
+(        (2^48, a missing rule, checked only inside the bundle).  Together    )
+(        +34 +- 22 over 7.2, SPRT accepted.  Off, no gain: scaling down pawnless)
+(        endings (2^50).  Texel-tuned piece tables (2^58): separate middlegame )
+(        and endgame values for every piece, fitted on 8000 self-play games,  )
+(        SPRT +32 +- 22.  Default 291480876142034895.                         )
 (                                                                             )
 (  The UCI option Features is a sum of bits: 1 2 4 8 64 128 the older search    )
 (  features, 256 singular, 512 tapered eval, 1024 safe mobility, 2048 king     )
 (  safety, 4096 pawn cache, 8192 new history, 16384 staged moves, 32768 double )
 (  extensions, 65536 node-based time, 131072 PV stability, 524288 PEXT and    )
 (  needs BMI2, 4194304 SEE.  The experimental bits above 2^28 are listed     )
-(  where they are tested, near the search.  Default 13537758150607.            )
+(  where they are tested, near the search.  Default 291480876142034895.            )
 (=============================================================================)
 
 (--- 1. Mailbox board  - 10x12: playable squares are 21..28, 31..38, ... 91..98 ---)
@@ -129,6 +137,9 @@ Create an array named bbo with 3 slots
 Create an array named m2b with 120 slots
 Create an array named b2m with 64 slots
 Create an array named excl with 72 slots
+Create an array named hm_at with 80 slots
+Let a number be called hm_game
+Let numbers be called promo_ov and best_promo
 Create an array named ev_stack with 72 slots
 (positions of the real game)
 Create an array named game_keys with 512 slots
@@ -158,6 +169,16 @@ Create an array named cen with 8 slots
 (piece-square tables: pst_pack holds 8 packed rows per piece, pst the decoded values)
 Create an array named pst_pack with 64 slots
 Create an array named pst with 512 slots
+(Zoomy chess 7.6: separate middlegame and endgame tables with the piece values folded in: tmg and teg, 64 entries per piece kind 1 pawn to 6 king.  Feature 2^58 uses the tuned tables tun_mg and tun_eg; without it they equal the old values.)
+Create an array named tmg with 512 slots
+Create an array named teg with 512 slots
+Create an array named tun_mg with 512 slots
+Create an array named tun_eg with 512 slots
+(Zoomy chess 7.6: the other linear terms, one mg and one eg value each: 0 doubled pawn, 1 isolated pawn, 2 rook on an open file, 3 rook on a half-open file, 4 rook on the seventh, 5 to 8 mobility per square for knight, bishop, rook, queen, 9 to 16 passed pawn by rank.  pe_ are the ones in use, pt_ the tuned ones.)
+Create an array named pe_mg with 32 slots
+Create an array named pe_eg with 32 slots
+Create an array named pt_mg with 32 slots
+Create an array named pt_eg with 32 slots
 Create an array named pass_bonus with 8 slots
 Create an array named wcount with 10 slots
 Create an array named bcount with 10 slots
@@ -299,6 +320,857 @@ define ln_of with x:
         add term / ((2 * j) + 1) to total
         set term to (term * y2) / 1000000
     give back (k * 693147) + (2 * total)
+
+(Written by tune.py / apply_tune.py: the tuned mg and eg tables, material included.)
+routine init_tuned:
+    set item 0 of pt_mg to -8
+    set item 0 of pt_eg to -12
+    set item 1 of pt_mg to -10
+    set item 1 of pt_eg to -14
+    set item 2 of pt_mg to 20
+    set item 2 of pt_eg to 20
+    set item 3 of pt_mg to 10
+    set item 3 of pt_eg to 10
+    set item 4 of pt_mg to 15
+    set item 4 of pt_eg to 25
+    set item 5 of pt_mg to 4
+    set item 5 of pt_eg to 4
+    set item 6 of pt_mg to 5
+    set item 6 of pt_eg to 5
+    set item 7 of pt_mg to 2
+    set item 7 of pt_eg to 4
+    set item 8 of pt_mg to 1
+    set item 8 of pt_eg to 2
+    Let a number be called ri
+    for ri from 0 to 7:
+        set item (9 + ri) of pt_mg to item ri of pass_bonus
+        set item (9 + ri) of pt_eg to 2 * (item ri of pass_bonus)
+    (tuned begin)
+    set item 64 of tun_mg to 100
+    set item 64 of tun_eg to 108
+    set item 65 of tun_mg to 100
+    set item 65 of tun_eg to 108
+    set item 66 of tun_mg to 100
+    set item 66 of tun_eg to 108
+    set item 67 of tun_mg to 100
+    set item 67 of tun_eg to 108
+    set item 68 of tun_mg to 100
+    set item 68 of tun_eg to 108
+    set item 69 of tun_mg to 100
+    set item 69 of tun_eg to 108
+    set item 70 of tun_mg to 100
+    set item 70 of tun_eg to 108
+    set item 71 of tun_mg to 100
+    set item 71 of tun_eg to 108
+    set item 72 of tun_mg to 73
+    set item 72 of tun_eg to 139
+    set item 73 of tun_mg to 85
+    set item 73 of tun_eg to 107
+    set item 74 of tun_mg to 76
+    set item 74 of tun_eg to 118
+    set item 75 of tun_mg to 82
+    set item 75 of tun_eg to 90
+    set item 76 of tun_mg to 78
+    set item 76 of tun_eg to 87
+    set item 77 of tun_mg to 106
+    set item 77 of tun_eg to 106
+    set item 78 of tun_mg to 107
+    set item 78 of tun_eg to 114
+    set item 79 of tun_mg to 59
+    set item 79 of tun_eg to 112
+    set item 80 of tun_mg to 79
+    set item 80 of tun_eg to 115
+    set item 81 of tun_mg to 91
+    set item 81 of tun_eg to 97
+    set item 82 of tun_mg to 83
+    set item 82 of tun_eg to 104
+    set item 83 of tun_mg to 97
+    set item 83 of tun_eg to 103
+    set item 84 of tun_mg to 102
+    set item 84 of tun_eg to 95
+    set item 85 of tun_mg to 99
+    set item 85 of tun_eg to 103
+    set item 86 of tun_mg to 94
+    set item 86 of tun_eg to 113
+    set item 87 of tun_mg to 83
+    set item 87 of tun_eg to 112
+    set item 88 of tun_mg to 91
+    set item 88 of tun_eg to 119
+    set item 89 of tun_mg to 86
+    set item 89 of tun_eg to 115
+    set item 90 of tun_mg to 90
+    set item 90 of tun_eg to 108
+    set item 91 of tun_mg to 107
+    set item 91 of tun_eg to 107
+    set item 92 of tun_mg to 110
+    set item 92 of tun_eg to 101
+    set item 93 of tun_mg to 90
+    set item 93 of tun_eg to 102
+    set item 94 of tun_mg to 64
+    set item 94 of tun_eg to 116
+    set item 95 of tun_mg to 69
+    set item 95 of tun_eg to 118
+    set item 96 of tun_mg to 103
+    set item 96 of tun_eg to 146
+    set item 97 of tun_mg to 65
+    set item 97 of tun_eg to 126
+    set item 98 of tun_mg to 90
+    set item 98 of tun_eg to 116
+    set item 99 of tun_mg to 116
+    set item 99 of tun_eg to 107
+    set item 100 of tun_mg to 98
+    set item 100 of tun_eg to 90
+    set item 101 of tun_mg to 100
+    set item 101 of tun_eg to 109
+    set item 102 of tun_mg to 78
+    set item 102 of tun_eg to 107
+    set item 103 of tun_mg to 66
+    set item 103 of tun_eg to 133
+    set item 104 of tun_mg to 87
+    set item 104 of tun_eg to 139
+    set item 105 of tun_mg to 104
+    set item 105 of tun_eg to 131
+    set item 106 of tun_mg to 109
+    set item 106 of tun_eg to 126
+    set item 107 of tun_mg to 107
+    set item 107 of tun_eg to 92
+    set item 108 of tun_mg to 115
+    set item 108 of tun_eg to 103
+    set item 109 of tun_mg to 117
+    set item 109 of tun_eg to 118
+    set item 110 of tun_mg to 110
+    set item 110 of tun_eg to 113
+    set item 111 of tun_mg to 96
+    set item 111 of tun_eg to 120
+    set item 112 of tun_mg to 159
+    set item 112 of tun_eg to 127
+    set item 113 of tun_mg to 151
+    set item 113 of tun_eg to 142
+    set item 114 of tun_mg to 151
+    set item 114 of tun_eg to 148
+    set item 115 of tun_mg to 147
+    set item 115 of tun_eg to 126
+    set item 116 of tun_mg to 139
+    set item 116 of tun_eg to 128
+    set item 117 of tun_mg to 148
+    set item 117 of tun_eg to 144
+    set item 118 of tun_mg to 146
+    set item 118 of tun_eg to 161
+    set item 119 of tun_mg to 135
+    set item 119 of tun_eg to 121
+    set item 120 of tun_mg to 100
+    set item 120 of tun_eg to 108
+    set item 121 of tun_mg to 100
+    set item 121 of tun_eg to 108
+    set item 122 of tun_mg to 100
+    set item 122 of tun_eg to 108
+    set item 123 of tun_mg to 100
+    set item 123 of tun_eg to 108
+    set item 124 of tun_mg to 100
+    set item 124 of tun_eg to 108
+    set item 125 of tun_mg to 100
+    set item 125 of tun_eg to 108
+    set item 126 of tun_mg to 100
+    set item 126 of tun_eg to 108
+    set item 127 of tun_mg to 100
+    set item 127 of tun_eg to 108
+    set item 128 of tun_mg to 256
+    set item 128 of tun_eg to 253
+    set item 129 of tun_mg to 283
+    set item 129 of tun_eg to 265
+    set item 130 of tun_mg to 276
+    set item 130 of tun_eg to 272
+    set item 131 of tun_mg to 265
+    set item 131 of tun_eg to 271
+    set item 132 of tun_mg to 292
+    set item 132 of tun_eg to 276
+    set item 133 of tun_mg to 291
+    set item 133 of tun_eg to 279
+    set item 134 of tun_mg to 285
+    set item 134 of tun_eg to 267
+    set item 135 of tun_mg to 254
+    set item 135 of tun_eg to 256
+    set item 136 of tun_mg to 267
+    set item 136 of tun_eg to 265
+    set item 137 of tun_mg to 278
+    set item 137 of tun_eg to 279
+    set item 138 of tun_mg to 306
+    set item 138 of tun_eg to 301
+    set item 139 of tun_mg to 317
+    set item 139 of tun_eg to 306
+    set item 140 of tun_mg to 304
+    set item 140 of tun_eg to 302
+    set item 141 of tun_mg to 287
+    set item 141 of tun_eg to 301
+    set item 142 of tun_mg to 300
+    set item 142 of tun_eg to 289
+    set item 143 of tun_mg to 272
+    set item 143 of tun_eg to 261
+    set item 144 of tun_mg to 269
+    set item 144 of tun_eg to 267
+    set item 145 of tun_mg to 313
+    set item 145 of tun_eg to 305
+    set item 146 of tun_mg to 305
+    set item 146 of tun_eg to 290
+    set item 147 of tun_mg to 315
+    set item 147 of tun_eg to 304
+    set item 148 of tun_mg to 304
+    set item 148 of tun_eg to 317
+    set item 149 of tun_mg to 315
+    set item 149 of tun_eg to 309
+    set item 150 of tun_mg to 316
+    set item 150 of tun_eg to 306
+    set item 151 of tun_mg to 274
+    set item 151 of tun_eg to 280
+    set item 152 of tun_mg to 279
+    set item 152 of tun_eg to 269
+    set item 153 of tun_mg to 315
+    set item 153 of tun_eg to 308
+    set item 154 of tun_mg to 314
+    set item 154 of tun_eg to 317
+    set item 155 of tun_mg to 329
+    set item 155 of tun_eg to 322
+    set item 156 of tun_mg to 327
+    set item 156 of tun_eg to 316
+    set item 157 of tun_mg to 332
+    set item 157 of tun_eg to 314
+    set item 158 of tun_mg to 322
+    set item 158 of tun_eg to 315
+    set item 159 of tun_mg to 288
+    set item 159 of tun_eg to 295
+    set item 160 of tun_mg to 280
+    set item 160 of tun_eg to 283
+    set item 161 of tun_mg to 323
+    set item 161 of tun_eg to 314
+    set item 162 of tun_mg to 334
+    set item 162 of tun_eg to 319
+    set item 163 of tun_mg to 346
+    set item 163 of tun_eg to 310
+    set item 164 of tun_mg to 330
+    set item 164 of tun_eg to 313
+    set item 165 of tun_mg to 327
+    set item 165 of tun_eg to 324
+    set item 166 of tun_mg to 303
+    set item 166 of tun_eg to 316
+    set item 167 of tun_mg to 292
+    set item 167 of tun_eg to 286
+    set item 168 of tun_mg to 281
+    set item 168 of tun_eg to 286
+    set item 169 of tun_mg to 302
+    set item 169 of tun_eg to 311
+    set item 170 of tun_mg to 318
+    set item 170 of tun_eg to 320
+    set item 171 of tun_mg to 336
+    set item 171 of tun_eg to 324
+    set item 172 of tun_mg to 325
+    set item 172 of tun_eg to 308
+    set item 173 of tun_mg to 322
+    set item 173 of tun_eg to 317
+    set item 174 of tun_mg to 318
+    set item 174 of tun_eg to 312
+    set item 175 of tun_mg to 279
+    set item 175 of tun_eg to 276
+    set item 176 of tun_mg to 263
+    set item 176 of tun_eg to 271
+    set item 177 of tun_mg to 284
+    set item 177 of tun_eg to 289
+    set item 178 of tun_mg to 311
+    set item 178 of tun_eg to 300
+    set item 179 of tun_mg to 306
+    set item 179 of tun_eg to 307
+    set item 180 of tun_mg to 304
+    set item 180 of tun_eg to 305
+    set item 181 of tun_mg to 302
+    set item 181 of tun_eg to 302
+    set item 182 of tun_mg to 283
+    set item 182 of tun_eg to 288
+    set item 183 of tun_mg to 264
+    set item 183 of tun_eg to 272
+    set item 184 of tun_mg to 246
+    set item 184 of tun_eg to 248
+    set item 185 of tun_mg to 264
+    set item 185 of tun_eg to 264
+    set item 186 of tun_mg to 275
+    set item 186 of tun_eg to 275
+    set item 187 of tun_mg to 277
+    set item 187 of tun_eg to 280
+    set item 188 of tun_mg to 277
+    set item 188 of tun_eg to 278
+    set item 189 of tun_mg to 274
+    set item 189 of tun_eg to 274
+    set item 190 of tun_mg to 266
+    set item 190 of tun_eg to 268
+    set item 191 of tun_mg to 253
+    set item 191 of tun_eg to 255
+    set item 192 of tun_mg to 294
+    set item 192 of tun_eg to 296
+    set item 193 of tun_mg to 309
+    set item 193 of tun_eg to 312
+    set item 194 of tun_mg to 314
+    set item 194 of tun_eg to 317
+    set item 195 of tun_mg to 304
+    set item 195 of tun_eg to 313
+    set item 196 of tun_mg to 314
+    set item 196 of tun_eg to 318
+    set item 197 of tun_mg to 315
+    set item 197 of tun_eg to 325
+    set item 198 of tun_mg to 305
+    set item 198 of tun_eg to 301
+    set item 199 of tun_mg to 300
+    set item 199 of tun_eg to 306
+    set item 200 of tun_mg to 324
+    set item 200 of tun_eg to 312
+    set item 201 of tun_mg to 312
+    set item 201 of tun_eg to 339
+    set item 202 of tun_mg to 336
+    set item 202 of tun_eg to 324
+    set item 203 of tun_mg to 317
+    set item 203 of tun_eg to 323
+    set item 204 of tun_mg to 338
+    set item 204 of tun_eg to 322
+    set item 205 of tun_mg to 316
+    set item 205 of tun_eg to 321
+    set item 206 of tun_mg to 363
+    set item 206 of tun_eg to 318
+    set item 207 of tun_mg to 305
+    set item 207 of tun_eg to 303
+    set item 208 of tun_mg to 308
+    set item 208 of tun_eg to 310
+    set item 209 of tun_mg to 348
+    set item 209 of tun_eg to 314
+    set item 210 of tun_mg to 329
+    set item 210 of tun_eg to 333
+    set item 211 of tun_mg to 340
+    set item 211 of tun_eg to 327
+    set item 212 of tun_mg to 328
+    set item 212 of tun_eg to 337
+    set item 213 of tun_mg to 338
+    set item 213 of tun_eg to 338
+    set item 214 of tun_mg to 334
+    set item 214 of tun_eg to 336
+    set item 215 of tun_mg to 334
+    set item 215 of tun_eg to 329
+    set item 216 of tun_mg to 324
+    set item 216 of tun_eg to 305
+    set item 217 of tun_mg to 310
+    set item 217 of tun_eg to 328
+    set item 218 of tun_mg to 334
+    set item 218 of tun_eg to 326
+    set item 219 of tun_mg to 348
+    set item 219 of tun_eg to 329
+    set item 220 of tun_mg to 333
+    set item 220 of tun_eg to 336
+    set item 221 of tun_mg to 320
+    set item 221 of tun_eg to 340
+    set item 222 of tun_mg to 326
+    set item 222 of tun_eg to 335
+    set item 223 of tun_mg to 326
+    set item 223 of tun_eg to 313
+    set item 224 of tun_mg to 321
+    set item 224 of tun_eg to 323
+    set item 225 of tun_mg to 335
+    set item 225 of tun_eg to 327
+    set item 226 of tun_mg to 330
+    set item 226 of tun_eg to 332
+    set item 227 of tun_mg to 351
+    set item 227 of tun_eg to 334
+    set item 228 of tun_mg to 340
+    set item 228 of tun_eg to 328
+    set item 229 of tun_mg to 335
+    set item 229 of tun_eg to 334
+    set item 230 of tun_mg to 322
+    set item 230 of tun_eg to 316
+    set item 231 of tun_mg to 325
+    set item 231 of tun_eg to 318
+    set item 232 of tun_mg to 311
+    set item 232 of tun_eg to 316
+    set item 233 of tun_mg to 320
+    set item 233 of tun_eg to 333
+    set item 234 of tun_mg to 340
+    set item 234 of tun_eg to 326
+    set item 235 of tun_mg to 333
+    set item 235 of tun_eg to 328
+    set item 236 of tun_mg to 334
+    set item 236 of tun_eg to 339
+    set item 237 of tun_mg to 336
+    set item 237 of tun_eg to 328
+    set item 238 of tun_mg to 318
+    set item 238 of tun_eg to 326
+    set item 239 of tun_mg to 326
+    set item 239 of tun_eg to 317
+    set item 240 of tun_mg to 317
+    set item 240 of tun_eg to 319
+    set item 241 of tun_mg to 328
+    set item 241 of tun_eg to 333
+    set item 242 of tun_mg to 313
+    set item 242 of tun_eg to 328
+    set item 243 of tun_mg to 322
+    set item 243 of tun_eg to 318
+    set item 244 of tun_mg to 321
+    set item 244 of tun_eg to 321
+    set item 245 of tun_mg to 327
+    set item 245 of tun_eg to 354
+    set item 246 of tun_mg to 324
+    set item 246 of tun_eg to 325
+    set item 247 of tun_mg to 316
+    set item 247 of tun_eg to 312
+    set item 248 of tun_mg to 307
+    set item 248 of tun_eg to 312
+    set item 249 of tun_mg to 314
+    set item 249 of tun_eg to 318
+    set item 250 of tun_mg to 315
+    set item 250 of tun_eg to 322
+    set item 251 of tun_mg to 314
+    set item 251 of tun_eg to 314
+    set item 252 of tun_mg to 314
+    set item 252 of tun_eg to 308
+    set item 253 of tun_mg to 313
+    set item 253 of tun_eg to 313
+    set item 254 of tun_mg to 317
+    set item 254 of tun_eg to 320
+    set item 255 of tun_mg to 304
+    set item 255 of tun_eg to 306
+    set item 256 of tun_mg to 490
+    set item 256 of tun_eg to 502
+    set item 257 of tun_mg to 498
+    set item 257 of tun_eg to 499
+    set item 258 of tun_mg to 501
+    set item 258 of tun_eg to 496
+    set item 259 of tun_mg to 508
+    set item 259 of tun_eg to 499
+    set item 260 of tun_mg to 501
+    set item 260 of tun_eg to 498
+    set item 261 of tun_mg to 494
+    set item 261 of tun_eg to 508
+    set item 262 of tun_mg to 471
+    set item 262 of tun_eg to 506
+    set item 263 of tun_mg to 475
+    set item 263 of tun_eg to 496
+    set item 264 of tun_mg to 479
+    set item 264 of tun_eg to 501
+    set item 265 of tun_mg to 490
+    set item 265 of tun_eg to 486
+    set item 266 of tun_mg to 508
+    set item 266 of tun_eg to 489
+    set item 267 of tun_mg to 489
+    set item 267 of tun_eg to 495
+    set item 268 of tun_mg to 474
+    set item 268 of tun_eg to 496
+    set item 269 of tun_mg to 494
+    set item 269 of tun_eg to 487
+    set item 270 of tun_mg to 486
+    set item 270 of tun_eg to 487
+    set item 271 of tun_mg to 442
+    set item 271 of tun_eg to 485
+    set item 272 of tun_mg to 478
+    set item 272 of tun_eg to 488
+    set item 273 of tun_mg to 489
+    set item 273 of tun_eg to 489
+    set item 274 of tun_mg to 502
+    set item 274 of tun_eg to 488
+    set item 275 of tun_mg to 487
+    set item 275 of tun_eg to 495
+    set item 276 of tun_mg to 493
+    set item 276 of tun_eg to 495
+    set item 277 of tun_mg to 497
+    set item 277 of tun_eg to 503
+    set item 278 of tun_mg to 488
+    set item 278 of tun_eg to 499
+    set item 279 of tun_mg to 477
+    set item 279 of tun_eg to 491
+    set item 280 of tun_mg to 487
+    set item 280 of tun_eg to 501
+    set item 281 of tun_mg to 489
+    set item 281 of tun_eg to 496
+    set item 282 of tun_mg to 497
+    set item 282 of tun_eg to 499
+    set item 283 of tun_mg to 511
+    set item 283 of tun_eg to 505
+    set item 284 of tun_mg to 498
+    set item 284 of tun_eg to 496
+    set item 285 of tun_mg to 487
+    set item 285 of tun_eg to 497
+    set item 286 of tun_mg to 504
+    set item 286 of tun_eg to 505
+    set item 287 of tun_mg to 486
+    set item 287 of tun_eg to 505
+    set item 288 of tun_mg to 492
+    set item 288 of tun_eg to 506
+    set item 289 of tun_mg to 497
+    set item 289 of tun_eg to 501
+    set item 290 of tun_mg to 503
+    set item 290 of tun_eg to 511
+    set item 291 of tun_mg to 503
+    set item 291 of tun_eg to 504
+    set item 292 of tun_mg to 524
+    set item 292 of tun_eg to 509
+    set item 293 of tun_mg to 500
+    set item 293 of tun_eg to 501
+    set item 294 of tun_mg to 498
+    set item 294 of tun_eg to 512
+    set item 295 of tun_mg to 503
+    set item 295 of tun_eg to 514
+    set item 296 of tun_mg to 507
+    set item 296 of tun_eg to 513
+    set item 297 of tun_mg to 520
+    set item 297 of tun_eg to 512
+    set item 298 of tun_mg to 505
+    set item 298 of tun_eg to 501
+    set item 299 of tun_mg to 520
+    set item 299 of tun_eg to 507
+    set item 300 of tun_mg to 511
+    set item 300 of tun_eg to 500
+    set item 301 of tun_mg to 504
+    set item 301 of tun_eg to 501
+    set item 302 of tun_mg to 508
+    set item 302 of tun_eg to 513
+    set item 303 of tun_mg to 499
+    set item 303 of tun_eg to 508
+    set item 304 of tun_mg to 510
+    set item 304 of tun_eg to 492
+    set item 305 of tun_mg to 510
+    set item 305 of tun_eg to 496
+    set item 306 of tun_mg to 520
+    set item 306 of tun_eg to 492
+    set item 307 of tun_mg to 522
+    set item 307 of tun_eg to 501
+    set item 308 of tun_mg to 516
+    set item 308 of tun_eg to 493
+    set item 309 of tun_mg to 503
+    set item 309 of tun_eg to 491
+    set item 310 of tun_mg to 514
+    set item 310 of tun_eg to 501
+    set item 311 of tun_mg to 504
+    set item 311 of tun_eg to 508
+    set item 312 of tun_mg to 507
+    set item 312 of tun_eg to 500
+    set item 313 of tun_mg to 499
+    set item 313 of tun_eg to 498
+    set item 314 of tun_mg to 503
+    set item 314 of tun_eg to 504
+    set item 315 of tun_mg to 505
+    set item 315 of tun_eg to 508
+    set item 316 of tun_mg to 501
+    set item 316 of tun_eg to 507
+    set item 317 of tun_mg to 501
+    set item 317 of tun_eg to 505
+    set item 318 of tun_mg to 504
+    set item 318 of tun_eg to 513
+    set item 319 of tun_mg to 502
+    set item 319 of tun_eg to 523
+    set item 320 of tun_mg to 885
+    set item 320 of tun_eg to 881
+    set item 321 of tun_mg to 892
+    set item 321 of tun_eg to 889
+    set item 322 of tun_mg to 901
+    set item 322 of tun_eg to 891
+    set item 323 of tun_mg to 908
+    set item 323 of tun_eg to 892
+    set item 324 of tun_mg to 895
+    set item 324 of tun_eg to 895
+    set item 325 of tun_mg to 885
+    set item 325 of tun_eg to 887
+    set item 326 of tun_mg to 889
+    set item 326 of tun_eg to 888
+    set item 327 of tun_mg to 882
+    set item 327 of tun_eg to 880
+    set item 328 of tun_mg to 891
+    set item 328 of tun_eg to 890
+    set item 329 of tun_mg to 894
+    set item 329 of tun_eg to 899
+    set item 330 of tun_mg to 905
+    set item 330 of tun_eg to 893
+    set item 331 of tun_mg to 910
+    set item 331 of tun_eg to 883
+    set item 332 of tun_mg to 906
+    set item 332 of tun_eg to 902
+    set item 333 of tun_mg to 915
+    set item 333 of tun_eg to 896
+    set item 334 of tun_mg to 906
+    set item 334 of tun_eg to 901
+    set item 335 of tun_mg to 890
+    set item 335 of tun_eg to 889
+    set item 336 of tun_mg to 888
+    set item 336 of tun_eg to 893
+    set item 337 of tun_mg to 890
+    set item 337 of tun_eg to 905
+    set item 338 of tun_mg to 899
+    set item 338 of tun_eg to 924
+    set item 339 of tun_mg to 897
+    set item 339 of tun_eg to 901
+    set item 340 of tun_mg to 901
+    set item 340 of tun_eg to 911
+    set item 341 of tun_mg to 903
+    set item 341 of tun_eg to 916
+    set item 342 of tun_mg to 907
+    set item 342 of tun_eg to 904
+    set item 343 of tun_mg to 891
+    set item 343 of tun_eg to 889
+    set item 344 of tun_mg to 898
+    set item 344 of tun_eg to 909
+    set item 345 of tun_mg to 902
+    set item 345 of tun_eg to 904
+    set item 346 of tun_mg to 906
+    set item 346 of tun_eg to 918
+    set item 347 of tun_mg to 913
+    set item 347 of tun_eg to 913
+    set item 348 of tun_mg to 920
+    set item 348 of tun_eg to 909
+    set item 349 of tun_mg to 914
+    set item 349 of tun_eg to 897
+    set item 350 of tun_mg to 906
+    set item 350 of tun_eg to 906
+    set item 351 of tun_mg to 898
+    set item 351 of tun_eg to 896
+    set item 352 of tun_mg to 891
+    set item 352 of tun_eg to 893
+    set item 353 of tun_mg to 894
+    set item 353 of tun_eg to 906
+    set item 354 of tun_mg to 896
+    set item 354 of tun_eg to 905
+    set item 355 of tun_mg to 912
+    set item 355 of tun_eg to 913
+    set item 356 of tun_mg to 914
+    set item 356 of tun_eg to 914
+    set item 357 of tun_mg to 914
+    set item 357 of tun_eg to 913
+    set item 358 of tun_mg to 905
+    set item 358 of tun_eg to 909
+    set item 359 of tun_mg to 911
+    set item 359 of tun_eg to 901
+    set item 360 of tun_mg to 894
+    set item 360 of tun_eg to 898
+    set item 361 of tun_mg to 896
+    set item 361 of tun_eg to 902
+    set item 362 of tun_mg to 914
+    set item 362 of tun_eg to 912
+    set item 363 of tun_mg to 911
+    set item 363 of tun_eg to 914
+    set item 364 of tun_mg to 907
+    set item 364 of tun_eg to 912
+    set item 365 of tun_mg to 912
+    set item 365 of tun_eg to 916
+    set item 366 of tun_mg to 908
+    set item 366 of tun_eg to 906
+    set item 367 of tun_mg to 901
+    set item 367 of tun_eg to 900
+    set item 368 of tun_mg to 894
+    set item 368 of tun_eg to 893
+    set item 369 of tun_mg to 900
+    set item 369 of tun_eg to 902
+    set item 370 of tun_mg to 905
+    set item 370 of tun_eg to 918
+    set item 371 of tun_mg to 906
+    set item 371 of tun_eg to 906
+    set item 372 of tun_mg to 904
+    set item 372 of tun_eg to 907
+    set item 373 of tun_mg to 901
+    set item 373 of tun_eg to 907
+    set item 374 of tun_mg to 906
+    set item 374 of tun_eg to 907
+    set item 375 of tun_mg to 900
+    set item 375 of tun_eg to 895
+    set item 376 of tun_mg to 874
+    set item 376 of tun_eg to 883
+    set item 377 of tun_mg to 892
+    set item 377 of tun_eg to 899
+    set item 378 of tun_mg to 894
+    set item 378 of tun_eg to 898
+    set item 379 of tun_mg to 902
+    set item 379 of tun_eg to 903
+    set item 380 of tun_mg to 896
+    set item 380 of tun_eg to 897
+    set item 381 of tun_mg to 894
+    set item 381 of tun_eg to 895
+    set item 382 of tun_mg to 894
+    set item 382 of tun_eg to 894
+    set item 383 of tun_mg to 880
+    set item 383 of tun_eg to 882
+    set item 384 of tun_mg to 14
+    set item 384 of tun_eg to -56
+    set item 385 of tun_mg to 31
+    set item 385 of tun_eg to -58
+    set item 386 of tun_mg to 17
+    set item 386 of tun_eg to -46
+    set item 387 of tun_mg to -31
+    set item 387 of tun_eg to -28
+    set item 388 of tun_mg to 1
+    set item 388 of tun_eg to -49
+    set item 389 of tun_mg to -31
+    set item 389 of tun_eg to -35
+    set item 390 of tun_mg to 42
+    set item 390 of tun_eg to -62
+    set item 391 of tun_mg to 39
+    set item 391 of tun_eg to -67
+    set item 392 of tun_mg to 19
+    set item 392 of tun_eg to -32
+    set item 393 of tun_mg to 4
+    set item 393 of tun_eg to -26
+    set item 394 of tun_mg to -9
+    set item 394 of tun_eg to -12
+    set item 395 of tun_mg to -1
+    set item 395 of tun_eg to -6
+    set item 396 of tun_mg to -15
+    set item 396 of tun_eg to -14
+    set item 397 of tun_mg to -6
+    set item 397 of tun_eg to -12
+    set item 398 of tun_mg to 31
+    set item 398 of tun_eg to -16
+    set item 399 of tun_mg to 16
+    set item 399 of tun_eg to -39
+    set item 400 of tun_mg to -10
+    set item 400 of tun_eg to -28
+    set item 401 of tun_mg to -20
+    set item 401 of tun_eg to -11
+    set item 402 of tun_mg to -28
+    set item 402 of tun_eg to -3
+    set item 403 of tun_mg to -8
+    set item 403 of tun_eg to 6
+    set item 404 of tun_mg to -8
+    set item 404 of tun_eg to 10
+    set item 405 of tun_mg to -8
+    set item 405 of tun_eg to 9
+    set item 406 of tun_mg to -8
+    set item 406 of tun_eg to 0
+    set item 407 of tun_mg to -12
+    set item 407 of tun_eg to -23
+    set item 408 of tun_mg to -22
+    set item 408 of tun_eg to -37
+    set item 409 of tun_mg to -31
+    set item 409 of tun_eg to -3
+    set item 410 of tun_mg to -30
+    set item 410 of tun_eg to 5
+    set item 411 of tun_mg to -42
+    set item 411 of tun_eg to 22
+    set item 412 of tun_mg to -37
+    set item 412 of tun_eg to 22
+    set item 413 of tun_mg to -31
+    set item 413 of tun_eg to 16
+    set item 414 of tun_mg to -28
+    set item 414 of tun_eg to 15
+    set item 415 of tun_mg to -18
+    set item 415 of tun_eg to -19
+    set item 416 of tun_mg to -30
+    set item 416 of tun_eg to -29
+    set item 417 of tun_mg to -39
+    set item 417 of tun_eg to 10
+    set item 418 of tun_mg to -43
+    set item 418 of tun_eg to 15
+    set item 419 of tun_mg to -52
+    set item 419 of tun_eg to 16
+    set item 420 of tun_mg to -55
+    set item 420 of tun_eg to 18
+    set item 421 of tun_mg to -41
+    set item 421 of tun_eg to 33
+    set item 422 of tun_mg to -38
+    set item 422 of tun_eg to 18
+    set item 423 of tun_mg to -29
+    set item 423 of tun_eg to -15
+    set item 424 of tun_mg to -28
+    set item 424 of tun_eg to -19
+    set item 425 of tun_mg to -36
+    set item 425 of tun_eg to 21
+    set item 426 of tun_mg to -40
+    set item 426 of tun_eg to 25
+    set item 427 of tun_mg to -52
+    set item 427 of tun_eg to 21
+    set item 428 of tun_mg to -50
+    set item 428 of tun_eg to 27
+    set item 429 of tun_mg to -37
+    set item 429 of tun_eg to 32
+    set item 430 of tun_mg to -33
+    set item 430 of tun_eg to 34
+    set item 431 of tun_mg to -27
+    set item 431 of tun_eg to -13
+    set item 432 of tun_mg to -28
+    set item 432 of tun_eg to -25
+    set item 433 of tun_mg to -37
+    set item 433 of tun_eg to -5
+    set item 434 of tun_mg to -37
+    set item 434 of tun_eg to 3
+    set item 435 of tun_mg to -48
+    set item 435 of tun_eg to 6
+    set item 436 of tun_mg to -48
+    set item 436 of tun_eg to 13
+    set item 437 of tun_mg to -39
+    set item 437 of tun_eg to 4
+    set item 438 of tun_mg to -36
+    set item 438 of tun_eg to 7
+    set item 439 of tun_mg to -29
+    set item 439 of tun_eg to -20
+    set item 440 of tun_mg to -31
+    set item 440 of tun_eg to -53
+    set item 441 of tun_mg to -38
+    set item 441 of tun_eg to -33
+    set item 442 of tun_mg to -39
+    set item 442 of tun_eg to -28
+    set item 443 of tun_mg to -48
+    set item 443 of tun_eg to -11
+    set item 444 of tun_mg to -48
+    set item 444 of tun_eg to -13
+    set item 445 of tun_mg to -39
+    set item 445 of tun_eg to -21
+    set item 446 of tun_mg to -38
+    set item 446 of tun_eg to -30
+    set item 447 of tun_mg to -29
+    set item 447 of tun_eg to -47
+    (tuned end)
+
+routine eval_tables:
+    Let a number be called k
+    Let a number be called i
+    Let a number be called mm
+    Let a number be called me
+    if feature(288230376151711744) is 1:
+        for i from 0 to 16:
+            set item i of pe_mg to item i of pt_mg
+            set item i of pe_eg to item i of pt_eg
+        for i from 64 to 447:
+            set item i of tmg to item i of tun_mg
+            set item i of teg to item i of tun_eg
+    else:
+        set item 0 of pe_mg to -8
+        set item 0 of pe_eg to -12
+        set item 1 of pe_mg to -10
+        set item 1 of pe_eg to -14
+        set item 2 of pe_mg to 20
+        set item 2 of pe_eg to 20
+        set item 3 of pe_mg to 10
+        set item 3 of pe_eg to 10
+        set item 4 of pe_mg to 15
+        set item 4 of pe_eg to 25
+        set item 5 of pe_mg to 4
+        set item 5 of pe_eg to 4
+        set item 6 of pe_mg to 5
+        set item 6 of pe_eg to 5
+        set item 7 of pe_mg to 2
+        set item 7 of pe_eg to 4
+        set item 8 of pe_mg to 1
+        set item 8 of pe_eg to 2
+        for i from 0 to 7:
+            set item (9 + i) of pe_mg to item i of pass_bonus
+            set item (9 + i) of pe_eg to 2 * (item i of pass_bonus)
+        for k from 1 to 5:
+            set mm to 100
+            set me to 108
+            if k is 2:
+                set mm to 305
+                set me to 305
+            if k is 3:
+                set mm to 325
+                set me to 325
+            if k is 4:
+                set mm to 500
+                set me to 500
+            if k is 5:
+                set mm to 900
+                set me to 900
+            for i from 0 to 63:
+                set item ((k * 64) + i) of tmg to mm + item ((k * 64) + i) of pst
+                set item ((k * 64) + i) of teg to me + item ((k * 64) + i) of pst
+        for i from 0 to 63:
+            set item (384 + i) of tmg to item (384 + i) of pst
+            set item (384 + i) of teg to item (448 + i) of pst
 
 routine init_tables:
     store -21 in dirs at index 0
@@ -1927,25 +2799,24 @@ define eval_pawns with wp and bp:
             set rel to r
             if col is 1:
                 set rel to 7 - r
-            set x to item (64 + (rel * 8) + f) of pst
-            add 100 + x to tm
-            add 108 + x to te
+            add item (64 + (rel * 8) + f) of tmg to tm
+            add item (64 + (rel * 8) + f) of teg to te
             set x to own
             bitwise and x with item f of filemask
             count the set bits of x and store the result in cnt
             if cnt is greater than 1:
-                subtract 8 from tm
-                subtract 12 from te
+                add item 0 of pe_mg to tm
+                add item 0 of pe_eg to te
             set x to own
             bitwise and x with item f of adjmask
             if x is 0:
-                subtract 10 from tm
-                subtract 14 from te
+                add item 1 of pe_mg to tm
+                add item 1 of pe_eg to te
             set x to foe
             bitwise and x with item ((col * 64) + s) of passmask
             if x is 0:
-                add item rel of pass_bonus to tm
-                add 2 * (item rel of pass_bonus) to te
+                add item (9 + rel) of pe_mg to tm
+                add item (9 + rel) of pe_eg to te
                 if feature(268435456) is 1:
                     subtract 31 from tm
                     subtract 21 from te
@@ -2007,51 +2878,51 @@ define eval_pieces with col:
                 set rel to 7 - r
             if kind is 2:
                 set att to item s of knight_att
-                add 305 + (item (128 + (rel * 8) + f) of pst) to mg
-                add 305 + (item (128 + (rel * 8) + f) of pst) to eg
+                add item (128 + (rel * 8) + f) of tmg to mg
+                add item (128 + (rel * 8) + f) of teg to eg
             else if kind is 3:
                 set att to bish_att(s, occ)
-                add 325 + (item (192 + (rel * 8) + f) of pst) to mg
-                add 325 + (item (192 + (rel * 8) + f) of pst) to eg
+                add item (192 + (rel * 8) + f) of tmg to mg
+                add item (192 + (rel * 8) + f) of teg to eg
             else if kind is 4:
                 set att to rook_att(s, occ)
-                add 500 + (item (256 + (rel * 8) + f) of pst) to mg
-                add 500 + (item (256 + (rel * 8) + f) of pst) to eg
+                add item (256 + (rel * 8) + f) of tmg to mg
+                add item (256 + (rel * 8) + f) of teg to eg
                 set x to own_pawns
                 bitwise and x with item f of filemask
                 if x is 0:
                     set x to foe_pawns
                     bitwise and x with item f of filemask
                     if x is 0:
-                        add 20 to mg
-                        add 20 to eg
+                        add item 2 of pe_mg to mg
+                        add item 2 of pe_eg to eg
                     else:
-                        add 10 to mg
-                        add 10 to eg
+                        add item 3 of pe_mg to mg
+                        add item 3 of pe_eg to eg
                 if rel is 6:
-                    add 15 to mg
-                    add 25 to eg
+                    add item 4 of pe_mg to mg
+                    add item 4 of pe_eg to eg
             else:
                 set att to bish_att(s, occ)
                 bitwise or att with rook_att(s, occ)
-                add 900 + (item (320 + (rel * 8) + f) of pst) to mg
-                add 900 + (item (320 + (rel * 8) + f) of pst) to eg
+                add item (320 + (rel * 8) + f) of tmg to mg
+                add item (320 + (rel * 8) + f) of teg to eg
             if fm is 1:
                 set x to att
                 bitwise and not x with blocked
                 count the set bits of x and store the result in mob
                 if kind is 2:
-                    add (mob - 4) * 4 to mg
-                    add (mob - 4) * 4 to eg
+                    add (mob - 4) * (item 5 of pe_mg) to mg
+                    add (mob - 4) * (item 5 of pe_eg) to eg
                 else if kind is 3:
-                    add (mob - 6) * 5 to mg
-                    add (mob - 6) * 5 to eg
+                    add (mob - 6) * (item 6 of pe_mg) to mg
+                    add (mob - 6) * (item 6 of pe_eg) to eg
                 else if kind is 4:
-                    add (mob - 6) * 2 to mg
-                    add (mob - 6) * 4 to eg
+                    add (mob - 6) * (item 7 of pe_mg) to mg
+                    add (mob - 6) * (item 7 of pe_eg) to eg
                 else:
-                    add (mob - 10) * 1 to mg
-                    add (mob - 10) * 2 to eg
+                    add (mob - 10) * (item 8 of pe_mg) to mg
+                    add (mob - 10) * (item 8 of pe_eg) to eg
             bitwise or aacc with att
             set x to att
             bitwise and x with zone
@@ -2176,8 +3047,8 @@ define evaluate_tapered:
             set rel to r
             if col is 1:
                 set rel to 7 - r
-            add (item (384 + (rel * 8) + f) of pst) * sg to ev_mg
-            add (item (448 + (rel * 8) + f) of pst) * sg to ev_eg
+            add (item (384 + (rel * 8) + f) of tmg) * sg to ev_mg
+            add (item (384 + (rel * 8) + f) of teg) * sg to ev_eg
             if r + sg is at least 0 and r + sg is at most 7:
                 set x to item (6 + sg) of bbp
                 bitwise and x with item ks of king_att
@@ -2388,7 +3259,38 @@ define evaluate_tapered:
     set phase to nb + (2 * nr) + (4 * nq)
     if phase is greater than 24:
         set phase to 24
-    give back floor of (((ev_mg * phase) + (ev_eg * (24 - phase))) / 24)
+    set h to floor of (((ev_mg * phase) + (ev_eg * (24 - phase))) / 24)
+    if feature(1125899906842624) is 1 and ((h is greater than 0 and wp is 0) or (h is less than 0 and bp is 0)):
+        (a side with no pawns left and less than a minor piece more than the other cannot usually win: scale the score down)
+        set x to item 8 of bbp
+        count the set bits of x and store the result in cnt
+        set e_m to 320 * cnt
+        set x to item 9 of bbp
+        count the set bits of x and store the result in cnt
+        add 330 * cnt to e_m
+        set x to item 10 of bbp
+        count the set bits of x and store the result in cnt
+        add 500 * cnt to e_m
+        set x to item 11 of bbp
+        count the set bits of x and store the result in cnt
+        add 900 * cnt to e_m
+        set x to item 4 of bbp
+        count the set bits of x and store the result in cnt
+        set e_g to 320 * cnt
+        set x to item 3 of bbp
+        count the set bits of x and store the result in cnt
+        add 330 * cnt to e_g
+        set x to item 2 of bbp
+        count the set bits of x and store the result in cnt
+        add 500 * cnt to e_g
+        set x to item 1 of bbp
+        count the set bits of x and store the result in cnt
+        add 900 * cnt to e_g
+        if h is greater than 0 and e_m - e_g is less than 350:
+            set h to floor of (h / 4)
+        if h is less than 0 and e_g - e_m is less than 350:
+            set h to floor of (h / 4)
+    give back h
 
 (Features added in v7.1, all measured against the default over 100 ms games: 4194304 static exchange)
 (evaluation, used to prune losing captures in quiescence and, at low depth, in the main search, +49 +- 55;)
@@ -2930,8 +3832,12 @@ define apply_move with ply and src and dst:
             set item i of castle to 0
     if moving is 1 and dst is at least 91:
         set final to 5
+        if promo_ov is not 0:
+            set final to promo_ov
     if moving is -1 and dst is at most 28:
         set final to -5
+        if promo_ov is not 0:
+            set final to 0 - promo_ov
     set item ply of u_special to special
     (keep the piece hash up to date)
     set item ply of u_hash to hash_pieces
@@ -3128,6 +4034,41 @@ define see with src and dst:
         subtract 1 from d
     give back item 0 of see_g
 
+(Remember a quiescence result (depth 0) in the transposition table, without ever replacing a deeper entry.)
+define qtt_store with key and bound and sc and ply:
+    Let numbers be called slot_t, e0, e1, ent, tscore, pick and d0
+    set tscore to sc
+    if sc is at least 70000 or sc is at most -70000:
+        give back 0
+    set slot_t to (key mod tt_buckets) * 2
+    set e0 to item slot_t of tt_a
+    set e1 to item (slot_t + 1) of tt_a
+    set pick to -1
+    if e0 is not 0 and (item slot_t of tt_b) + e0 is key:
+        set pick to 0
+        set d0 to (floor of (e0 / 16384)) mod 64
+        if d0 is greater than 0:
+            give back 0
+    else if e1 is not 0 and (item (slot_t + 1) of tt_b) + e1 is key:
+        set pick to 1
+        set d0 to (floor of (e1 / 16384)) mod 64
+        if d0 is greater than 0:
+            give back 0
+    else if e0 is 0:
+        set pick to 0
+    else if e1 is 0:
+        set pick to 1
+    else if ((floor of (e0 / 16384)) mod 64) is 0:
+        set pick to 0
+    else if ((floor of (e1 / 16384)) mod 64) is 0:
+        set pick to 1
+    if pick is less than 0:
+        give back 0
+    set ent to 0 + (16384 * (0 + (64 * (bound + (4 * (tt_age + (256 * (tscore + 100000))))))))
+    set item (slot_t + pick) of tt_a to ent
+    set item (slot_t + pick) of tt_b to key - ent
+    give back 0
+
 define quiesce with ply and alpha and beta and side:
     Let numbers be called stand, corr_q and qchk
     Let a number be called count
@@ -3138,7 +4079,10 @@ define quiesce with ply and alpha and beta and side:
     Let a number be called score
     Let a number be called gain
     Let a number be called victim
+    Let numbers be called slot_t, qkey, ent, tt_ok, tt_bound, tt_sc, alpha0 and qn
     add 1 to nodes
+    set alpha0 to alpha
+    set qn to 0
     set nn_stm to side
     set stand to side * evaluate_q(side, alpha, beta)
     set qchk to 0
@@ -3153,9 +4097,42 @@ define quiesce with ply and alpha and beta and side:
     if ply is at least max_ply:
         give back stand
     if stand is at least beta and qchk is 0:
+        if feature(576460752303423488) is 1 and stand is less than 70000 and stand is greater than -70000:
+            give back floor of ((stand + beta) / 2)
         give back stand
     if use(256) is 1 and stand + 1000 is less than alpha and qchk is 0:
         give back alpha
+    set qkey to 0
+    if (feature(140737488355328) is 1 or feature(562949953421312) is 1) and use(1) is 1:
+        set qkey to position_key(side)
+    if feature(140737488355328) is 1 and beta - alpha is at most 1 and use(1) is 1:
+        (transposition table in the quiescence search: a stored bound from the main search ends the node)
+        set slot_t to (qkey mod tt_buckets) * 2
+        set ent to item slot_t of tt_a
+        set tt_ok to 0
+        if ent is not 0 and (item slot_t of tt_b) + ent is qkey:
+            set tt_ok to 1
+        else:
+            add 1 to slot_t
+            set ent to item slot_t of tt_a
+            if ent is not 0 and (item slot_t of tt_b) + ent is qkey:
+                set tt_ok to 1
+        if tt_ok is 1:
+            set ent to floor of (ent / 16384)
+            set ent to floor of (ent / 64)
+            set tt_bound to ent mod 4
+            set ent to floor of (ent / 4)
+            set tt_sc to floor of (ent / 256) - 100000
+            if tt_sc is at least 70000:
+                subtract ply from tt_sc
+            else if tt_sc is at most -70000:
+                add ply to tt_sc
+            if tt_bound is 0:
+                give back tt_sc
+            if tt_bound is 1 and tt_sc is at least beta:
+                give back tt_sc
+            if tt_bound is 2 and tt_sc is at most alpha:
+                give back tt_sc
     if stand is greater than alpha and qchk is 0:
         set alpha to stand
     if qchk is 1:
@@ -3193,13 +4170,23 @@ define quiesce with ply and alpha and beta and side:
                 if (item victim of piece_value) is less than (item gain of piece_value):
                     if see(src, dst) is less than 0:
                         skip
+        if feature(1152921504606846976) is 1 and qchk is 0 and qn is at least 3:
+            stop
+        add 1 to qn
         call apply_move with ply and src and dst
         set score to 0 - quiesce(ply + 1, 0 - beta, 0 - alpha, 0 - side)
         call undo_move with ply and src and dst
         if score is at least beta:
+            if feature(562949953421312) is 1 and qkey is not 0 and aborted is 0:
+                call qtt_store with qkey and 1 and score and ply
             give back score
         if score is greater than alpha:
             set alpha to score
+    if feature(562949953421312) is 1 and qkey is not 0 and aborted is 0 and qchk is 0:
+        if alpha is greater than alpha0:
+            call qtt_store with qkey and 0 and alpha and ply
+        else:
+            call qtt_store with qkey and 2 and alpha and ply
     give back alpha
 
 (=============================================================================)
@@ -5701,6 +6688,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     Let a number be called m0
     Let a number be called m1
     Let a number be called tbw
+    Let a number be called lmrd
     Let a number be called rbeta
     Let a number be called pc_n
     Let a number be called pc_i
@@ -5767,6 +6755,10 @@ define search with ply and depth and alpha and beta and side and nullok:
                 if item slot of game_keys is key:
                     give back 0
 
+    (--- fifty-move rule: a hundred reversible plies is a draw ---)
+    if feature(281474976710656) is 1 and ply is greater than 1 and (item ply of hm_at) is at least 100:
+        give back 0
+
     (--- tablebases: an exact result for positions with few men ---)
     if tb_on is 1 and ply is greater than 1 and depth is at least tb_pdepth and item ply of excl is 0:
         if tb_usable(side) is 1:
@@ -5784,6 +6776,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     set tt_d to 0
     set tt_bound to 3
     set tt_sc to 0
+    set tt_ok to 0
     if (depth is at least 2 or (depth is 1 and feature(274877906944) is 1)) and use(1) is 1:
         set slot_t to (key mod tt_buckets) * 2
         set ent to item slot_t of tt_a
@@ -5823,6 +6816,8 @@ define search with ply and depth and alpha and beta and side and nullok:
     (probably unimportant, so search it a ply shallower)
     if feature(4) is 1 and tt_best is 0 and depth is at least 5:
         subtract 1 from depth
+    else if feature(144115188075855872) is 1 and feature(4) is 1 and tt_best is 0 and depth is at least 3:
+        subtract 1 from depth
 
     (--- pruning before looking at any move ---)
     set stand to 0
@@ -5840,6 +6835,10 @@ define search with ply and depth and alpha and beta and side and nullok:
                 add 16384 to corr_i
             add floor of ((item corr_i of corr_hist) / 256) to stand
         set item ply of ev_stack to stand
+        if feature(36028797018963968) is 1 and tt_ok is 1 and tt_sc is greater than -70000 and tt_sc is less than 70000:
+            (a stored score that the bound allows is a better guess than the static evaluation)
+            if tt_bound is 0 or (tt_bound is 1 and tt_sc is greater than stand) or (tt_bound is 2 and tt_sc is less than stand):
+                set stand to tt_sc
         set rfp_d to 3
         set rfp_m to 120
         if feature(2097152) is 1 or feature(4398046511104) is 1:
@@ -5856,6 +6855,8 @@ define search with ply and depth and alpha and beta and side and nullok:
             if (feature(2097152) is 1 or feature(4398046511104) is 1) and improving is 1:
                 add 40 to gain
             if gain is at least beta:
+                if feature(18014398509481984) is 1:
+                    give back floor of ((gain + beta) / 2)
                 give back gain
         if use(4) is 1 and depth is at most 2 and stand + (300 * depth) is less than alpha:
             set score to quiesce(ply, alpha - 1, alpha, side)
@@ -5867,6 +6868,7 @@ define search with ply and depth and alpha and beta and side and nullok:
                 set ep_sq to 0
                 set item (ply + 1) of prev_move to 0
                 set item (ply + 1) of ctx_at to 0
+                set item (ply + 1) of hm_at to (item ply of hm_at) + 1
                 if nn_on is 1:
                     call nn_copy with ply
                 set nr to 2
@@ -5889,6 +6891,8 @@ define search with ply and depth and alpha and beta and side and nullok:
     if feature(256) is 1 and ply is greater than 1 and depth is at least 8 and tt_best is not 0 and item ply of excl is 0:
         if tt_bound is less than 2 and tt_d is at least depth - 3 and tt_sc is greater than -70000 and tt_sc is less than 70000:
             set sbeta to tt_sc - (2 * depth)
+            if feature(4611686018427387904) is 1:
+                set sbeta to tt_sc - depth
             set item ply of excl to tt_best
             set score to search(ply, floor of ((depth - 1) / 2), sbeta - 1, sbeta, side, 0)
             set item ply of excl to 0
@@ -5932,6 +6936,7 @@ define search with ply and depth and alpha and beta and side and nullok:
                     skip
                 set item (ply + 1) of prev_move to (src * 128) + dst
                 set item (ply + 1) of ctx_at to ctxm
+                set item (ply + 1) of hm_at to 0
                 set score to 0 - quiesce(ply + 1, 0 - rbeta, 1 - rbeta, 0 - side)
                 if score is at least rbeta:
                     set item (ply + 1) of is_cut to 1 - my_cut
@@ -6077,6 +7082,12 @@ define search with ply and depth and alpha and beta and side and nullok:
             if use(32) is 1 and depth is at most 3 and played is at least lmp_n:
                 skip
 
+        if feature(9007199254740992) is 1 and quiet is 1 and checked is 0 and played is greater than 0 and ply is greater than 1 and pruning is not 0 and depth is at most 8 and played is at most 63 and best is greater than -70000:
+            set lmrd to depth - 1 - (item ((depth * 64) + played) of lmr)
+            if lmrd is less than 0:
+                set lmrd to 0
+            if stand + 90 + (70 * lmrd) is at most alpha:
+                skip
         if feature(17592186044416) is 1 and quiet is 1 and checked is 0 and played is greater than 0 and ply is greater than 1 and pruning is not 0 and depth is at most 4 and best is greater than -70000:
             set hslot to (src * 120) + dst
             if item hslot of history is less than 0 - (450 * depth):
@@ -6100,6 +7111,10 @@ define search with ply and depth and alpha and beta and side and nullok:
         add 1 to seen
         set item (ply + 1) of prev_move to (src * 128) + dst
         set item (ply + 1) of ctx_at to ctxm
+        if took is not 0 or kind is 1:
+            set item (ply + 1) of hm_at to 0
+        else:
+            set item (ply + 1) of hm_at to (item ply of hm_at) + 1
         if played is 0:
             set item (ply + 1) of is_cut to 1 - my_cut
             set score to 0 - search(ply + 1, depth - 1 + (sext * (1 - played)), 0 - beta, 0 - alpha, 0 - side, 1)
@@ -6164,6 +7179,9 @@ define search with ply and depth and alpha and beta and side and nullok:
                     add item lb of lmr_adj to cut
                 if feature(34359738368) is 1 and cut is at least 2:
                     subtract 1 from cut
+                if feature(72057594037927936) is 1 and cut is at least 1:
+                    if in_check(0 - side) is 1:
+                        subtract 1 from cut
                 if feature(2147483648) is 1 and my_cut is 1:
                     add 1 to cut
                 if feature(4294967296) is 1 and tt_best is not 0:
@@ -6407,9 +7425,12 @@ define think with limit and side:
     Let a number be called dur
     Let a number be called r100
     Let a number be called unstable
+    Let a number be called adelta
+    Let numbers be called pu_n, pu_i, pu_k, pu_sq, pu_su, pu_win, pu_dd, pu_src, pu_dst, pu_from, pu_to, pu_pk, pu_j and pu_prom
     Let a number be called t_eff
     Let a number be called qv
     set nodes to 0
+    set item 1 of hm_at to hm_game
     set tm_on to 0
     if fast_mode is 0 and soft_ms is greater than 0:
         set tm_on to 1
@@ -6460,7 +7481,22 @@ define think with limit and side:
         if d is at least 3 and use(128) is 1:
             set low to last - 60
             set high to last + 60
+            if feature(2251799813685248) is 1:
+                set low to last - 25
+                set high to last + 25
         set score to search(1, d, low, high, side, 0)
+        if aborted is 1:
+            stop
+        if feature(2251799813685248) is 1 and d is at least 3 and use(128) is 1:
+            (aspiration windows that widen step by step: 25, 50, 100, 200, then the full window)
+            set adelta to 25
+            while (score is at most low or score is at least high) and aborted is 0 and adelta is at most 200:
+                set adelta to adelta * 2
+                if score is at most low:
+                    set low to score - adelta
+                if score is at least high:
+                    set high to score + adelta
+                set score to search(1, d, low, high, side, 0)
         if aborted is 1:
             stop
         if score is at most low or score is at least high:
@@ -6527,6 +7563,62 @@ define think with limit and side:
         finish
     store 1 in ctl at index 0
     wait for the workers
+    set best_promo to 0
+    if feature(4503599627370496) is 1 and nn_on is 0 and best_from is not 0 and reached_d is at least 4 and tb_root_on is 0:
+        (underpromotion: the search only knows queens.  For every promotion at the root, search the other)
+        (pieces a little shallower; take one when it is clearly better than the queen, and the move is)
+        (the chosen one or beats the chosen score.)
+        set pu_dd to reached_d - 1
+        if pu_dd is greater than 8:
+            set pu_dd to 8
+        set pu_win to -999999
+        set pu_from to 0
+        set pu_to to 0
+        set pu_pk to 0
+        call generate with 1 and side
+        set pu_n to item 1 of mv_count
+        for pu_i from 0 to pu_n - 1:
+            set pu_src to item pu_i of mv_from
+            set pu_dst to item pu_i of mv_to
+            if (item pu_src of board) is side and (pu_dst is at least 91 or pu_dst is at most 28):
+                set aborted to 0
+                set pu_sq to -999999
+                set pu_su to -999999
+                set pu_k to 2
+                for pu_j from 0 to 3:
+                    set pu_k to pu_j + 1
+                    if pu_j is 0:
+                        set pu_k to 5
+                    set promo_ov to pu_k
+                    call apply_move with 1 and pu_src and pu_dst
+                    set promo_ov to 0
+                    if in_check(side) is 0:
+                        set item 2 of hm_at to 0
+                        set item 2 of prev_move to 0
+                        set item 2 of ctx_at to 0
+                        set item 2 of is_cut to 0
+                        set score to 0 - search(2, pu_dd, -999999, 999999, 0 - side, 0)
+                        if aborted is 0:
+                            if pu_k is 5:
+                                set pu_sq to score
+                            else if score is greater than pu_su:
+                                set pu_su to score
+                                set pu_pk to pu_k
+                    call undo_move with 1 and pu_src and pu_dst
+                    if aborted is 1:
+                        stop
+                if aborted is 0 and pu_sq is greater than -999999 and pu_su is at least pu_sq + 25:
+                    if (pu_src is best_from and pu_dst is best_to) or pu_su is greater than last + 25:
+                        if pu_su - pu_sq is greater than pu_win:
+                            set pu_win to pu_su - pu_sq
+                            set pu_from to pu_src
+                            set pu_to to pu_dst
+                            set pu_prom to pu_pk
+        if pu_from is not 0:
+            set best_from to pu_from
+            set best_to to pu_to
+            set best_promo to pu_prom
+        set aborted to 0
     give back last
 
 (=============================================================================)
@@ -8540,7 +9632,7 @@ routine read_token:
                 set lc to c + 32
             set tok_hash to ((tok_hash * 131) + lc) mod 2147483647
             if c is at least 48 and c is at most 57:
-                if tok_num is less than 1000000000000000:
+                if tok_num is less than 1000000000000000000:
                     set tok_num to (tok_num * 10) + (c - 48)
             else if c is 45 and tok_len is 0:
                 set tok_sign to -1
@@ -8562,12 +9654,12 @@ routine uci_flush:
         run read_token
 
 routine uci_hello:
-    print "id name APEX-Z 7.2"
+    print "id name APEX-Z 7.5"
     print "id author Zoomy"
     print "option name Threads type spin default ", ncores, " min 1 max 1024"
     print "option name OwnBook type check default true"
     print "option name Hash type spin default 64 min 1 max 256"
-    print "option name Features type spin default 13537758150607 min 0 max 140737488355327"
+    print "option name Features type spin default 291480876142034895 min 0 max 9223372036854775807"
     print "option name SyzygyPath type string default <empty>"
     print "option name SyzygyProbeDepth type spin default 1 min 1 max 100"
     print "option name SyzygyProbeLimit type spin default 7 min 0 max 7"
@@ -8645,6 +9737,7 @@ routine uci_setoption:
                     set threads to 1024
             if which is 3 and tok_isnum is 1:
                 set feat to tok_num
+                run eval_tables
                 set use_pext to 0
                 if feature(524288) is 1:
                     if pext_ready is 0:
@@ -8702,6 +9795,10 @@ routine uci_apply_text:
             set mover to 1
             if item 0 of u_moving is less than 0:
                 set mover to -1
+            if item 0 of u_took is not 0 or item 0 of u_moving is 1 or item 0 of u_moving is -1:
+                set hm_game to 0
+            else:
+                add 1 to hm_game
             if tok_len is at least 5:
                 set pc to item 4 of tok
                 set kind to 0
@@ -8792,10 +9889,20 @@ routine uci_read_fen:
             set r to rank_of(item 1 of tok)
             if f is at least 0 and (r is 2 or r is 5):
                 set ep_sq to square(r, f)
+    if tok_end is 0:
+        run read_token
+        set hm_game to 0
+        for i from 0 to tok_len - 1:
+            set c to item i of tok
+            if c is at least '0' and c is at most '9':
+                set hm_game to (hm_game * 10) + (c - '0')
+        if hm_game is greater than 200:
+            set hm_game to 0
 
 routine uci_position:
     Let a number be called saw_moves
     set uci_bad to 0
+    set hm_game to 0
     if tok_end is 0:
         run read_token
         if tok_hash is 866750299:
@@ -8978,10 +10085,15 @@ routine uci_go:
         call show_square with best_from
         call show_square with best_to
         set kind to item best_from of board
-        if kind is 1 and best_to is at least 91:
-            write "q"
-        if kind is -1 and best_to is at most 28:
-            write "q"
+        if kind is 1 and best_to is at least 91 or kind is -1 and best_to is at most 28:
+            if best_promo is 2:
+                write "n"
+            else if best_promo is 3:
+                write "b"
+            else if best_promo is 4:
+                write "r"
+            else:
+                write "q"
         print ""
 
 routine uci_loop:
@@ -9025,6 +10137,12 @@ routine uci_loop:
             set fast_mode to 0
             print "info string ucinormal: time heuristics on"
             run uci_flush
+        else if tok_hash is 1943559432:
+            for i from 64 to 447:
+                print "tab ", i, " ", item i of tmg, " ", item i of teg
+            for i from 0 to 16:
+                print "pe ", i, " ", item i of pe_mg, " ", item i of pe_eg
+            run uci_flush
         else if tok_hash is 87287233:
             set nn_stm to uside
             print "hceval ", uside * evaluate_hce()
@@ -9053,6 +10171,8 @@ action start:
     set tt_mb to 64
     set tt_buckets to 2097152
     run init_tables
+    run init_tuned
+    run eval_tables
     run init_bitboards
     run init_eval_masks
     run init_polyglot
@@ -9069,7 +10189,7 @@ action start:
     set game_n to 1
 
     print "=========================================================="
-    print "             APEX-Z (v7.2) : CHESS ENGINE                 "
+    print "             APEX-Z (v7.5) : CHESS ENGINE                 "
     print "  Static x86-64 ELF - Bitboards - Lazy SMP - Book - PSTs      "
     print "=========================================================="
     print "You play as White (Uppercase). APEX-Z is Black (lowercase)."
@@ -9086,7 +10206,8 @@ action start:
         if tok_hash is 447936237:
             set fast_mode to 1
         set threads to ncores
-        set feat to 13537758150607
+        set feat to 291480876142034895
+        run eval_tables
         set pruning to 511
         set max_depth to 11
         run load_book
@@ -9109,7 +10230,8 @@ action start:
     else:
         print "Engine configured: ", max_depth, " plies (iterative deepening)."
     set pruning to 511
-    set feat to 13537758150607
+    set feat to 291480876142034895
+    run eval_tables
     Let a number be called thread_choice
     write "Search threads (1-1024, 0 = all ", ncores, " cores): "
     read thread_choice

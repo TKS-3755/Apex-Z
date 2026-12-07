@@ -100,3 +100,48 @@ Not done yet: node-fraction time scaling (cannot be tested at fixed nodes), non-
 | ProbCut | 2^23 | 1150 | -10.9 +- 16.1 (H0 accepted) | off |
 | tempo bonus | 2^26 | 608 | -24.6 +- 22.0 (H0 accepted) | off |
 | threat terms (pieces attacked by pawns or hanging) | 2^27 | 1200 + 1200 (two opening seeds) | +13.6 +- 15.7 and +12.2 +- 15.9, about +13 +- 11 together | undecided, stays off (release rule: SPRT must accept) |
+
+## Round 4 (2026-12-05): what the new audit and the other engines suggested (fastchess, 20k nodes, SPRT [0, 12])
+Order matters: each row's base includes the accepted rows above it.
+
+| experiment | Features bit | games | Elo | decision |
+|---|---|---|---|---|
+| quiescence TT probe (Ethereal, Weiss, Sirius all do it) | 2^47 | 800 | +27.4 +- 19.5 | **accepted** |
+| quiescence TT store at depth 0, never over a deeper entry | 2^49 | 898 | +24.4 +- 17.9 | **accepted** |
+| scale down the score when the side ahead has no pawns and leads by less than 350 | 2^50 | 1200 | 0.0 +- 15.8 | off |
+| aspiration windows 25, 50, 100, 200, then full | 2^51 | 1038 | +22.5 +- 17.3 | **accepted** |
+| fifty-move rule (was missing) | 2^48 | in the bundle | | on |
+| bundle (2^47 + 2^48 + 2^49 + 2^51) against 7.2 | | 648 | +33.9 +- 22.2 | **accepted** |
+| the same bundle as the release binary, at 80k nodes | | 542 | +34.1 +- 21.4 | **accepted** |
+
+The bundle is less than the sum of its parts (+27, +24, +22), which is normal: the quiescence TT write makes the read worth more and aspiration re-searches both profit from a warm table.
+
+Audit notes. Read through `search` and `quiesce` again: the singular-search table write is correctly guarded, the repetition and TT code are fine. Still open: the position key includes the en passant square even when no capture is possible (transpositions after a double push are missed), `evaluate_tapered` has no scaling for opposite-coloured bishops, and node-fraction time management is untested.
+
+## Round 5 (2026-12-06): ideas taken from Alexandria and Obsidian (fastchess, 20k nodes, SPRT [0, 12], base = 7.5 candidate)
+| experiment | Features bit | games | Elo | decision |
+|---|---|---|---|---|
+| futility pruning by reduced depth (eval + 90 + 70 * lmrDepth <= alpha) | 2^53 | 640 | +1.6 +- 22 (stopped, container restart) | off |
+| reverse futility returns (score + beta) / 2 | 2^54 | 1160 | +2.7 +- 16.1 | off |
+| TT score replaces the static evaluation when the bound allows | 2^55 | 1200 | -1.7 +- 15.6 | off |
+| reduce one ply less for moves that give check | 2^56 | 1200 | +3 +- 16 (never accepted) | off |
+| quiescence fail-high returns (stand + beta) / 2 | 2^59 | 1200 | -2.0 +- 15.4 | off |
+| singular margin depth instead of 2 * depth | 2^62 | 1200 | -4.1 +- 16.2 | off |
+| internal iterative reduction from depth 3 | 2^57 | 1160 | -10.5 +- 15.7 (H0 accepted) | off |
+| quiescence stops after 3 moves outside check | 2^60 | 428 | -38.3 +- 26.7 (H0 accepted) | off |
+
+None of the eight helped. The cheap tuning ideas of strong engines are worth little here, which points at the evaluation (hand-written, shared with 6.0) as the limit.
+
+## Round 6: the evaluation (Texel tuning of the piece tables)
+
+Rounds 3 to 5 pointed at the evaluation. The piece values and tables of knights, bishops, rooks, queens and pawns were the same in the middlegame and the endgame (only the king was tapered), with steps of 5 centipawns. Fitting separate middlegame and endgame tables (768 numbers, material included) to game results with a logistic loss, pulled towards the old values, passed SPRT twice:
+
+| step | games | Elo vs previous | result |
+|---|---|---|---|
+| fit 1, no pull towards the old values | 228 | about -90 | H0 accepted (overfit) |
+| fit 1, light pull | 768 | +32.2 +- 22.4 | H1 accepted |
+| fit 2 on the games of the new engine only | 1200 | +11.3 +- 16.9 | open |
+| fit 2 on all 16000 games | 628 | +34.4 +- 22.4 | H1 accepted |
+| fit 3, tables and the mobility, pawn and rook terms, 24000 games | 1200 / 960 | +14.2 +- 16.4 / +1.5 +- 18.1 | open, not shipped |
+
+Each round the gain shrinks; the fit is limited by the labels (games at 5000 nodes) and by the hand-written terms around the tables. Against 6.0: 64 % over 200 games (7.5 before the tables: 54 %).
