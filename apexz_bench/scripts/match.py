@@ -1,3 +1,7 @@
+import os as _os
+_R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))      # the Apex-Z checkout
+_Z = _os.environ.get("ZOOMY") or next((p for p in (_os.path.join(_os.path.dirname(_R), n) for n in ("zoomy", "Zoomy")) if _os.path.isdir(p)), "../zoomy")
+ZOOMY_PY = _os.path.join(_Z, "zoomy.py")        # a Zoomy checkout: set ZOOMY=/path/to/Zoomy, or keep it next to this repository
 import subprocess, sys, os
 ENGINE=sys.argv[1]; DA=int(sys.argv[2]); DB=int(sys.argv[3]); GAMES=int(sys.argv[4]); PLIES=int(sys.argv[5]); PA=int(sys.argv[6]) if len(sys.argv)>6 else 1; OFF=int(sys.argv[7]) if len(sys.argv)>7 else 0
 src=open(ENGINE).read()
@@ -54,7 +58,7 @@ for g in range(GAMES):
     # pruning engine is "A": it plays the side where condition true
     prog=prog.replace("(side is 1 and %d is 0) or (side is -1 and %d is 1)"%(1 if a_white else 0,1 if a_white else 0),"(side is 1 and %d is 1) or (side is -1 and %d is 0)"%(1 if a_white else 0,1 if a_white else 0))
     os.makedirs("mt",exist_ok=True); open("mt/m_%d_%d.zmy"%(PA,DA),"w").write(prog)
-    b=subprocess.run([sys.executable,"../zoomy5/zoomy.py","--native","mt/m_%d_%d.zmy"%(PA,DA),"-o","mt/m_%d_%d.bin"%(PA,DA)],capture_output=True,text=True)
+    b=subprocess.run([sys.executable,ZOOMY_PY,"--native","mt/m_%d_%d.zmy"%(PA,DA),"-o","mt/m_%d_%d.bin"%(PA,DA)],capture_output=True,text=True)
     assert "static ELF" in b.stdout,b.stdout+b.stderr
     res,ev,na,nb=map(float,subprocess.run(["mt/m_%d_%d.bin"%(PA,DA)],capture_output=True,text=True,timeout=1800).stdout.split())
     # score from A's point of view: mate result or material eval

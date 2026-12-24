@@ -1,3 +1,7 @@
+import os as _os
+_R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))      # the Apex-Z checkout
+_Z = _os.environ.get("ZOOMY") or next((p for p in (_os.path.join(_os.path.dirname(_R), n) for n in ("zoomy", "Zoomy")) if _os.path.isdir(p)), "../zoomy")
+ZOOMY_PY = _os.path.join(_Z, "zoomy.py")        # a Zoomy checkout: set ZOOMY=/path/to/Zoomy, or keep it next to this repository
 import subprocess, sys, os, importlib.util
 ENGINE = sys.argv[1]
 src = open(ENGINE).read()
@@ -31,7 +35,7 @@ for name, fen, want, mate in T:
     for pr in (511,):
         prog = body + "\naction start:\n    run init_tables\n    run init_board\n" + s + "\n    set pruning to %d\n    set feat to 7\n    Let a number be called sc\n    set sc to think(6, %d)\n    print best_from, \" \", best_to, \" \", sc, \" \", nodes\n" % (pr, side)
         open("sp/t.zmy", "w").write(prog)
-        b = subprocess.run([sys.executable, "../zoomy5/zoomy.py", "--native", "sp/t.zmy", "-o", "sp/t.bin"], capture_output=True, text=True)
+        b = subprocess.run([sys.executable, ZOOMY_PY, "--native", "sp/t.zmy", "-o", "sp/t.bin"], capture_output=True, text=True)
         assert "static ELF" in b.stdout, b.stdout + b.stderr
         r = subprocess.run(["sp/t.bin"], capture_output=True, text=True, timeout=300).stdout.split()
         mv = sq(int(r[0])) + sq(int(r[1])); score = int(r[2])

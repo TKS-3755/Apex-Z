@@ -1,3 +1,7 @@
+import os as _os
+_R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))      # the Apex-Z checkout
+_Z = _os.environ.get("ZOOMY") or next((p for p in (_os.path.join(_os.path.dirname(_R), n) for n in ("zoomy", "Zoomy")) if _os.path.isdir(p)), "../zoomy")
+ZOOMY_PY = _os.path.join(_Z, "zoomy.py")        # a Zoomy checkout: set ZOOMY=/path/to/Zoomy, or keep it next to this repository
 import subprocess, sys, os, re
 ENGINE = sys.argv[1] if len(sys.argv) > 1 else "v30.zmy"
 src = open(ENGINE).read()
@@ -60,7 +64,7 @@ for name, fen, want in POS:
         ("\n    run bb_sync" if "init_bitboards" in body else "") + "\n    set hash_pieces to scan_hash()\n    for d from 1 to %d:\n        print perft(1, d, %d)\n    print bad_hash\n" % (depth, side)
     os.makedirs("pf", exist_ok=True)
     open("pf/p.zmy", "w").write(prog)
-    b = subprocess.run([sys.executable, "../zoomy5/zoomy.py", "--native", "pf/p.zmy", "-o", "pf/p.bin"], capture_output=True, text=True)
+    b = subprocess.run([sys.executable, ZOOMY_PY, "--native", "pf/p.zmy", "-o", "pf/p.bin"], capture_output=True, text=True)
     if "static ELF" not in b.stdout:
         print("BUILD FAIL", name, b.stdout[:300], b.stderr[:300]); fails += 1; continue
     r = subprocess.run(["pf/p.bin"], capture_output=True, text=True, timeout=600)

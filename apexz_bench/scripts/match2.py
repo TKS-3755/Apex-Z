@@ -1,3 +1,7 @@
+import os as _os
+_R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))      # the Apex-Z checkout
+_Z = _os.environ.get("ZOOMY") or next((p for p in (_os.path.join(_os.path.dirname(_R), n) for n in ("zoomy", "Zoomy")) if _os.path.isdir(p)), "../zoomy")
+ZOOMY_PY = _os.path.join(_Z, "zoomy.py")        # a Zoomy checkout: set ZOOMY=/path/to/Zoomy, or keep it next to this repository
 import subprocess, sys, os
 ENGINE=sys.argv[1]; DEPTH=int(sys.argv[2]); GAMES=int(sys.argv[3]); PLIES=int(sys.argv[4]); FA=int(sys.argv[5]); FB=int(sys.argv[6]); OFF=int(sys.argv[7]) if len(sys.argv)>7 else 0
 src=open(ENGINE).read()
@@ -48,7 +52,7 @@ for g in range(GAMES):
     a_side=1 if g%2==0 else -1
     prog=body+DRV%((g//2+1+OFF)*7919,a_side,PLIES,FB,FA,DEPTH)
     d="mt2_%d_%d"%(FA,FB); os.makedirs(d,exist_ok=True); open(d+"/m.zmy","w").write(prog)
-    b=subprocess.run([sys.executable,"../zoomy5/zoomy.py","--native",d+"/m.zmy","-o",d+"/m.bin"],capture_output=True,text=True)
+    b=subprocess.run([sys.executable,ZOOMY_PY,"--native",d+"/m.zmy","-o",d+"/m.bin"],capture_output=True,text=True)
     assert "static ELF" in b.stdout,b.stdout+b.stderr
     res,ev=map(float,subprocess.run([d+"/m.bin"],capture_output=True,text=True,timeout=600).stdout.split())
     adv = (3000 if res*a_side>0 else -3000) if res!=0 else max(-2000,min(2000,ev*a_side))

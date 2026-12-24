@@ -1,3 +1,7 @@
+import os as _os
+_R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))      # the Apex-Z checkout
+_Z = _os.environ.get("ZOOMY") or next((p for p in (_os.path.join(_os.path.dirname(_R), n) for n in ("zoomy", "Zoomy")) if _os.path.isdir(p)), "../zoomy")
+ZOOMY_PY = _os.path.join(_Z, "zoomy.py")        # a Zoomy checkout: set ZOOMY=/path/to/Zoomy, or keep it next to this repository
 import subprocess, sys, os
 src=open(sys.argv[1]).read()
 body=src[:src.index("(=============================================================================)\n(                               MAIN GAME ENTRY")]
@@ -26,7 +30,7 @@ prog=body+"\naction start:\n    run init_tables\n    run init_board\n    set fea
 for fen in FENS:
     prog+=setup(fen)+"\n    print evaluate_full()\n"+setup(mirror(fen))+"\n    print evaluate_full()\n"
 os.makedirs("sp",exist_ok=True); open("sp/y.zmy","w").write(prog)
-b=subprocess.run([sys.executable,"../zoomy5/zoomy.py","--native","sp/y.zmy","-o","sp/y.bin"],capture_output=True,text=True); assert "static ELF" in b.stdout,b.stdout+b.stderr
+b=subprocess.run([sys.executable,ZOOMY_PY,"--native","sp/y.zmy","-o","sp/y.bin"],capture_output=True,text=True); assert "static ELF" in b.stdout,b.stdout+b.stderr
 v=[int(x) for x in subprocess.run(["sp/y.bin"],capture_output=True,text=True,timeout=60).stdout.split()]
 bad=0
 for i,fen in enumerate(FENS):

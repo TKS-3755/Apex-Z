@@ -1,3 +1,7 @@
+import os as _os
+_R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))      # the Apex-Z checkout
+_Z = _os.environ.get("ZOOMY") or next((p for p in (_os.path.join(_os.path.dirname(_R), n) for n in ("zoomy", "Zoomy")) if _os.path.isdir(p)), "../zoomy")
+ZOOMY_PY = _os.path.join(_Z, "zoomy.py")        # a Zoomy checkout: set ZOOMY=/path/to/Zoomy, or keep it next to this repository
 import subprocess, sys, os, time
 src=open("Apex-Z.zmy").read()
 body=src[:src.index("(=============================================================================)\n(                               MAIN GAME ENTRY")]
@@ -23,7 +27,7 @@ for name,fen in POS.items():
     s,side=setup(fen)
     prog=body+"\naction start:\n    run init_tables\n    run init_board\n"+s+"\n    set pruning to 511\n    set feat to 15\n    Let a number be called sc\n    set sc to think(%d, %d)\n    print best_from, \" \", best_to, \" \", sc, \" \", nodes\n"%(D,side)
     d="tm_%d"%D; os.makedirs(d,exist_ok=True); open(d+"/t_%s.zmy"%name,"w").write(prog)
-    subprocess.run([sys.executable,"../zoomy5/zoomy.py","--native",d+"/t_%s.zmy"%name,"-o",d+"/t_%s.bin"%name],capture_output=True)
+    subprocess.run([sys.executable,ZOOMY_PY,"--native",d+"/t_%s.zmy"%name,"-o",d+"/t_%s.bin"%name],capture_output=True)
     t=time.time()
     try:
         r=subprocess.run([d+"/t_%s.bin"%name],capture_output=True,text=True,timeout=int(sys.argv[2])).stdout.split()

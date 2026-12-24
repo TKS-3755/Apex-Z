@@ -1,3 +1,7 @@
+import os as _os
+_R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))      # the Apex-Z checkout
+_Z = _os.environ.get("ZOOMY") or next((p for p in (_os.path.join(_os.path.dirname(_R), n) for n in ("zoomy", "Zoomy")) if _os.path.isdir(p)), "../zoomy")
+ZOOMY_PY = _os.path.join(_Z, "zoomy.py")        # a Zoomy checkout: set ZOOMY=/path/to/Zoomy, or keep it next to this repository
 import subprocess, sys, os
 ENGINE=sys.argv[1]; D=int(sys.argv[2]); SEEDS=int(sys.argv[3])
 src=open(ENGINE).read()
@@ -43,7 +47,7 @@ big={m:0 for m in MASKS}; n=0; diffs={m:[] for m in MASKS}
 for seed in range(1,SEEDS+1):
     prog=body+DRV%(seed*104729,CALLS)
     os.makedirs("dv",exist_ok=True); open("dv/d.zmy","w").write(prog)
-    b=subprocess.run([sys.executable,"../zoomy5/zoomy.py","--native","dv/d.zmy","-o","dv/d.bin"],capture_output=True,text=True)
+    b=subprocess.run([sys.executable,ZOOMY_PY,"--native","dv/d.zmy","-o","dv/d.bin"],capture_output=True,text=True)
     assert "static ELF" in b.stdout,b.stdout+b.stderr
     for l in subprocess.run(["dv/d.bin"],capture_output=True,text=True,timeout=200).stdout.splitlines():
         if not l.startswith("pos"): continue

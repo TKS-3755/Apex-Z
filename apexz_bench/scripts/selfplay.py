@@ -1,3 +1,7 @@
+import os as _os
+_R = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))))      # the Apex-Z checkout
+_Z = _os.environ.get("ZOOMY") or next((p for p in (_os.path.join(_os.path.dirname(_R), n) for n in ("zoomy", "Zoomy")) if _os.path.isdir(p)), "../zoomy")
+ZOOMY_PY = _os.path.join(_Z, "zoomy.py")        # a Zoomy checkout: set ZOOMY=/path/to/Zoomy, or keep it next to this repository
 import subprocess, sys, os
 ENGINE = sys.argv[1]; DEPTH = int(sys.argv[2]); SEEDS = int(sys.argv[3])
 src = open(ENGINE).read()
@@ -63,7 +67,7 @@ for seed in range(1, SEEDS + 1):
     prog = prog.replace("    Let a number be called pick\n", "    Let a number be called pick\n    Let a number be called src_m\n    Let a number be called dst_m\n")
     os.makedirs("sp", exist_ok=True)
     open("sp/s.zmy", "w").write(prog)
-    b = subprocess.run([sys.executable, "../zoomy5/zoomy.py", "--native", "sp/s.zmy", "-o", "sp/s.bin"], capture_output=True, text=True)
+    b = subprocess.run([sys.executable, ZOOMY_PY, "--native", "sp/s.zmy", "-o", "sp/s.bin"], capture_output=True, text=True)
     if "static ELF" not in b.stdout:
         print("BUILD FAIL", b.stdout[:400], b.stderr[:400]); sys.exit(1)
     r = subprocess.run(["sp/s.bin"], capture_output=True, text=True, timeout=900)

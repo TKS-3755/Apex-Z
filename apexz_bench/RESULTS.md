@@ -1,7 +1,7 @@
 # APEX-Z benchmark results (all runs from the v2.1 -> v3.1 work)
 
 Scripts (scripts/): each splices the engine source (everything before "MAIN GAME ENTRY") with a driver, builds it
-natively with ../zoomy5/zoomy.py and runs it. Paths assume they sit in a folder next to zoomy5/.
+natively with the Zoomy compiler (`ZOOMY=/path/to/Zoomy`, default: a `zoomy` or `Zoomy` folder next to this repository) and runs it.
 - perft.py v30.zmy            move generator vs published perft counts
 - selfplay.py ENGINE D SEEDS  pruning on/off at the same depth: node ratio, same move/score, illegal moves
 - tactics.py ENGINE           mates and a knight fork, pruned and plain
