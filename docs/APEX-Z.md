@@ -132,7 +132,7 @@ The heavier evaluation and different pruning make v6.0 slower to reach a given d
 _(Previously `nnue/README.txt`; the folder now points here.)_
 
 
-The engine (../Apex-Z.zmy, v7.0) can evaluate with a small neural network, an NNUE with HalfKAv2 input features.
+The engine (../Apex-Z.zmy, v7.5) can evaluate with a small neural network, an NNUE with HalfKAv2 input features.
 Everything in this folder is plain Python (numpy and scipy for training only).
 
 ```
