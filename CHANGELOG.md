@@ -4,6 +4,15 @@ The engine version is in the header of `Apex-Z.zmy`, the UCI name (`id name`), t
 
 ## APEX-Z 7.5
 
+Fixes from a code review, same version (checked against the build before: 220 games at 80 ms, 64 +70 =86 -, about -35 +- 40 Elo, so no measurable change, and two head-to-head runs of single changes came out level):
+
+* The transposition table replacement read the entry's age from the wrong digit, so almost every entry looked old and the deeper entry of a bucket was overwritten. It now reads the age correctly (divisor 4194304).
+* Zobrist keys are 56 bits instead of 31 (two draws of the generator per key), and the en passant term is scaled to match. This leaves far more bits for verifying a table hit.
+* After a tablebase probe in the search the NNUE accumulator pointer is pointed back at the current ply; before, the next evaluation could read a stale accumulator when both were on.
+* Tablebase probes in the search only run at plies up to 22, because they borrow the undo and move arrays from ply 24 up and would overwrite a live search path with `Features` 2^20.
+* A repetition of a game position is found through all reversible plies of the game (up to 99), not only the last 8.
+* `ucinewgame` clears the transposition table, history, counter moves, continuation and capture history, correction history and the pawn cache. `setoption Features` clears the pawn cache.
+
 Found by reading the whole search again and comparing it with Ethereal, Weiss and Sirius; every change was a Features bit first and tested against the version before it (fastchess, 20k nodes per move, UHO openings, SPRT [0, 12]):
 
 * Quiescence search reads the transposition table (bit 2^47): +27 +- 20, accepted.

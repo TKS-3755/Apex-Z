@@ -1575,9 +1575,13 @@ routine init_tables:
 
     Let a number be called z
     set z to 12345
+    Let a number be called z2
     for i from 0 to 1559:
+        (two 28 bit halves of the generator make one 56 bit key: the sum of up to 40 of them stays below 2^62)
         set z to (z * 48271) mod 2147483647
-        set item i of zob to z
+        set z2 to (z mod 268435456)
+        set z to (z * 48271) mod 2147483647
+        set item i of zob to (z2 * 268435456) + (z mod 268435456)
 
     store 0 in cen at index 0
     store 1 in cen at index 1
@@ -4114,7 +4118,7 @@ define position_key with side:
     for i from 0 to 3:
         if item i of castle is 1:
             add item (1540 + i) of zob to total
-    add ep_sq * 7919 to total
+    add ep_sq * 1234567890123 to total
     if side is 1:
         add 91827364 to total
     give back total
@@ -7035,6 +7039,7 @@ define search with ply and depth and alpha and beta and side and nullok:
     Let a number be called illegal
     Let a number be called nh
     Let a number be called nq
+    Let a number be called rep_lim
     Let a number be called nc
     Let a number be called ctxm
     Let a number be called hv
@@ -7108,7 +7113,11 @@ define search with ply and depth and alpha and beta and side and nullok:
         for j from ply - 2 to 1 by -2:
             if item j of path_key is key:
                 give back 0
-        for k from 1 to 8:
+        (same side to move only, and no further back than the last capture or pawn move)
+        set rep_lim to hm_game + 1
+        if rep_lim is greater than 99:
+            set rep_lim to 99
+        for k from 1 to rep_lim by 2:
             set slot to game_n - k
             if slot is at least 0:
                 if item slot of game_keys is key:
@@ -7119,7 +7128,8 @@ define search with ply and depth and alpha and beta and side and nullok:
         give back 0
 
     (--- tablebases: an exact result for positions with few men ---)
-    if tb_on is 1 and ply is greater than 1 and depth is at least tb_pdepth and item ply of excl is 0:
+    (the probe borrows the undo and move arrays from ply 24 up, so only probe where the search itself is still below that)
+    if tb_on is 1 and ply is greater than 1 and ply is at most 22 and depth is at least tb_pdepth and item ply of excl is 0:
         if tb_usable(side) is 1:
             set tb_fail to 0
             set tbw to tb_wdl_cached(side)
@@ -7129,6 +7139,8 @@ define search with ply and depth and alpha and beta and side and nullok:
                 if tbw is -2:
                     give back ply - 30000
                 give back 0
+            (the probe made moves on the tablebase plies and left nn_cur there: point it back at this node)
+            set nn_cur to ply
 
     (--- transposition table ---)
     set tt_best to 0
@@ -7699,7 +7711,7 @@ define search with ply and depth and alpha and beta and side and nullok:
                 set item (slot_t + 1) of tt_b to key - ent
             else:
                 set d0 to (floor of (e0 / 16384)) mod 64
-                set a0 to (floor of (e0 / 1048576)) mod 256
+                set a0 to (floor of (e0 / 4194304)) mod 256
                 if e0 is 0 or a0 is not tt_age or depth is at least d0:
                     if e0 is not 0:
                         set item (slot_t + 1) of tt_b to item slot_t of tt_b
@@ -10097,6 +10109,7 @@ routine uci_setoption:
             if which is 3 and tok_isnum is 1:
                 set feat to tok_num
                 run eval_tables
+                run clear_pawn_cache
                 set use_pext to 0
                 if feature(524288) is 1:
                     if pext_ready is 0:
@@ -10114,6 +10127,30 @@ routine uci_setoption:
                     set own_book to 1
                 if tok_hash is 194154265:
                     set own_book to 0
+
+(The pawn cache holds scores worked out with the current evaluation tables, so it goes whenever they change.)
+routine clear_pawn_cache:
+    for i from 0 to 16383:
+        set item i of pc_wp to -1
+        set item i of pc_bp to -1
+
+(ucinewgame: nothing learned in the last game may steer the next one.)
+routine clear_search_state:
+    for i from 0 to (tt_buckets * 2) - 1:
+        set item i of tt_a to 0
+        set item i of tt_b to 0
+    for i from 0 to 14399:
+        set item i of history to 0
+    for i from 0 to 15399:
+        set item i of counter to 0
+    for i from 0 to 693888:
+        set item i of ch1 to 0
+        set item i of ch2 to 0
+    for i from 0 to 5823:
+        set item i of caph to 0
+    for i from 0 to 32767:
+        set item i of corr_hist to 0
+    run clear_pawn_cache
 
 routine uci_reset_game:
     set hash_pieces to scan_hash()
@@ -10474,6 +10511,7 @@ routine uci_loop:
             run init_board
             set uside to 1
             run uci_reset_game
+            run clear_search_state
             run uci_flush
         else if tok_hash is 562934117:
             run uci_setoption
