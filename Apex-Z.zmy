@@ -33,16 +33,16 @@ from now on, use integers instead of floats
 (        windows widen step by step (2^51, +22 +- 17), and the fifty-move rule)
 (        (2^48, a missing rule, checked only inside the bundle).  Together    )
 (        +34 +- 22 over 7.2, SPRT accepted.  Off, no gain: scaling down pawnless)
-(        endings (2^50).  Texel-tuned piece tables (2^58): separate middlegame )
+(        endings (2^50).  Texel-tuned piece tables (2^58): separate middlegame)
 (        and endgame values for every piece, fitted on 8000 self-play games,  )
 (        SPRT +32 +- 22.  Default 291480876142034895.                         )
 (                                                                             )
-(  The UCI option Features is a sum of bits: 1 2 4 8 64 128 the older search    )
-(  features, 256 singular, 512 tapered eval, 1024 safe mobility, 2048 king     )
-(  safety, 4096 pawn cache, 8192 new history, 16384 staged moves, 32768 double )
+(  The UCI option Features is a sum of bits: 1 2 4 8 64 128 the older search  )
+(  features, 256 singular, 512 tapered eval, 1024 safe mobility, 2048 king    )
+(  safety, 4096 pawn cache, 8192 new history, 16384 staged moves, 32768 double)
 (  extensions, 65536 node-based time, 131072 PV stability, 524288 PEXT and    )
-(  needs BMI2, 4194304 SEE.  The experimental bits above 2^28 are listed     )
-(  where they are tested, near the search.  Default 291480876142034895.            )
+(  needs BMI2, 4194304 SEE.  The experimental bits above 2^28 are listed      )
+(  where they are tested, near the search.  Default 291480876142034895.       )
 (=============================================================================)
 
 (--- 1. Mailbox board  - 10x12: playable squares are 21..28, 31..38, ... 91..98 ---)
@@ -63,7 +63,7 @@ Create an array named back_rank with 8 slots
 Create an array named castle with 4 slots
 Create an array named corner_sq with 4 slots
 
-(--- 2. Move buffers: ply p keeps its moves in slots  - p-1*256 ..  - p-1*256+255 ---)
+(--- 2. Move buffers: ply p keeps its moves in slots (p-1)*256 .. (p-1)*256+255 ---)
 Create an array named mv_from with 18432 slots
 Create an array named mv_to with 18432 slots
 Create an array named mv_score with 18432 slots
@@ -97,8 +97,8 @@ Let a number be called book_seed
 (position hash numbers)
 Create an array named zob with 1560 slots
 (transposition table, shared by every search thread (Zoomy 5.5 shared arrays).)
-(An entry is two numbers: tt_a packs move + 16384 * (depth + 64 * (bound + 4 * (score + 100000)))   )
-(and age; two entries make a bucket: the first is depth-preferred, the second always replaced.)
+(An entry is two numbers: tt_a packs move + 16384 * (depth + 64 * (bound + 4 * (age + 256 * (score + 100000))))  )
+(two entries make a bucket: the first is depth-preferred, the second always replaced.)
 (with bound 0 exact, 1 score is at least, 2 score is at most; tt_b holds key - tt_a.  A reader   )
 (accepts an entry only if tt_b + tt_a equals its key, so an entry two threads wrote half each is  )
 (thrown away instead of trusted.)
@@ -169,14 +169,14 @@ Create an array named cen with 8 slots
 (piece-square tables: pst_pack holds 8 packed rows per piece, pst the decoded values)
 Create an array named pst_pack with 64 slots
 Create an array named pst with 512 slots
-(Zoomy chess 7.6: separate middlegame and endgame tables with the piece values folded in: tmg and teg, 64 entries per piece kind 1 pawn to 6 king.  Feature 2^58 uses the tuned tables tun_mg and tun_eg; without it they equal the old values.)
+(APEX-Z 7.5: separate middlegame and endgame tables with the piece values folded in: tmg and teg, 64 entries per piece kind 1 pawn to 6 king.  Feature 2^58 uses the tuned tables tun_mg and tun_eg; without it they equal the old values.)
 Create an array named tmg with 512 slots
 Create an array named teg with 512 slots
 Create an array named tun_mg with 512 slots
 Create an array named tun_eg with 512 slots
-(Zoomy chess 7.6: the other linear terms, one mg and one eg value each: 0 doubled pawn, 1 isolated pawn, 2 rook on an open file, 3 rook on a half-open file, 4 rook on the seventh, 5 to 8 mobility per square for knight, bishop, rook, queen, 9 to 16 passed pawn by rank.  pe_ are the ones in use, pt_ the tuned ones.)
+(APEX-Z 7.5: the other linear terms, one mg and one eg value each: 0 doubled pawn, 1 isolated pawn, 2 rook on an open file, 3 rook on a half-open file, 4 rook on the seventh, 5 to 8 mobility per square for knight, bishop, rook, queen, 9 to 16 passed pawn by rank.  pe_ are the ones in use, pt_ the tuned ones.)
 Create an array named pe_mg with 32 slots
-(Zoomy chess 7.6: ideas from the books of Capablanca, Lasker, Nimzowitsch and others as counts, white minus black, in eb_cnt; weights be_mg and be_eg per term, fitted on game results; feature 2^61 switches the counting on.  0 knight on an outpost, 1 bishop on an outpost, 2 own pawns on the bishop's colour, 3 of them blocked, 4 rook behind an own passed pawn, 5 rook behind an enemy passed pawn, 6 passed pawn defended by a pawn, 7 passed pawn with a free square ahead, 9 enemy king minus own king distance to own passed pawns, 10 the same times the rank, 11 12 13 knights, rooks, bishops times all pawns on the board, 14 pawn pairs side by side, 15 pawns defended by a pawn, 16 backward pawns, 18 19 enemy pawns near the king, 20 own pawns on the four centre squares, 21 22 attacks on the four and sixteen centre squares, 23 safe squares in the own centre, 24 minor pieces still on the back rank, 25 minor pieces defended by a pawn, 26 doubled rooks, 27 pawn islands, 30 the side to move.)
+(Not released, feature 2^61 off: ideas from the books of Capablanca, Lasker, Nimzowitsch and others as counts, white minus black, in eb_cnt; weights be_mg and be_eg per term, fitted on game results; feature 2^61 switches the counting on.  0 knight on an outpost, 1 bishop on an outpost, 2 own pawns on the bishop's colour, 3 of them blocked, 4 rook behind an own passed pawn, 5 rook behind an enemy passed pawn, 6 passed pawn defended by a pawn, 7 passed pawn with a free square ahead, 9 enemy king minus own king distance to own passed pawns, 10 the same times the rank, 11 12 13 knights, rooks, bishops times all pawns on the board, 14 pawn pairs side by side, 15 pawns defended by a pawn, 16 backward pawns, 18 19 enemy pawns near the king, 20 own pawns on the four centre squares, 21 22 attacks on the four and sixteen centre squares, 23 safe squares in the own centre, 24 minor pieces still on the back rank, 25 minor pieces defended by a pawn, 26 doubled rooks, 27 pawn islands, 30 the side to move.)
 Create an array named eb_cnt with 32 slots
 Create an array named bt_mg with 32 slots
 Create an array named bt_eg with 32 slots
@@ -328,7 +328,7 @@ define ln_of with x:
         set term to (term * y2) / 1000000
     give back (k * 693147) + (2 * total)
 
-(Written for Zoomy chess 7.6: the terms of the chess books, as counts.)
+(Not released, feature 2^61 off: the terms of the chess books, as counts.)
 routine init_book:
     Let a number be called i
     Let a number be called j
@@ -3656,9 +3656,9 @@ define evaluate_tapered:
 (16777216 reductions for late losing captures, +45 +- 52 on top of the first; both are on by default, and)
 (together +45 +- 39 over 200 games.  Off by default, no measurable gain: 8388608 ProbCut, +14 +- 57;)
 (67108864 tempo bonus, -7 +- 54; 134217728 threats on pieces, -14 +- 52.)
-(Which evaluation and extras are on: feat is a sum of 1 the v3.1 evaluation, 2 mate)
+(Which evaluation and extras are on: the low bits of feat are a sum of 1 the v3.1 evaluation, 2 mate)
 (distance pruning, 4 internal iterative reduction, 8 repetition draws, 16 counter)
-(moves, 32 history-aware reductions; 15 is the default (counter moves and history reductions did not help in matches), 63 is everything, 0 is v3.0.)
+(moves, 32 history-aware reductions; the default has 15 in these six bits (counter moves and history reductions did not help in matches), 63 is all of them, 0 is v3.0.)
 (=============================================================================)
 (      NNUE - v7.0: HalfKAv2 features, two accumulators, small dense layers   )
 (=============================================================================)
@@ -7847,7 +7847,7 @@ define think with limit and side:
         if aborted is 1:
             stop
         if feature(2251799813685248) is 1 and d is at least 3 and use(128) is 1:
-            (aspiration windows that widen step by step: 25, 50, 100, 200, then the full window)
+            (aspiration windows that widen step by step: 25 first, then 50, 100, 200 and 400, then the full window)
             set adelta to 25
             while (score is at most low or score is at least high) and aborted is 0 and adelta is at most 200:
                 set adelta to adelta * 2
@@ -8116,8 +8116,8 @@ define book_move_for with side:
 (=============================================================================)
 
 (How deep to search, from the material left: with all the pieces on the board)
-(there are the most moves, so the opening gets 13 plies; the middlegame gets 11;)
-(with few pieces the tree is narrow and the endgame gets 16.  Material counts)
+(there are the most moves, so 5600 or more gets 14 plies, the middlegame (13 plies) in between,)
+(and with few pieces (3200 or less) the tree is narrow and the endgame gets 17.  Material counts)
 (knights, bishops, rooks and queens of both sides; the start is 6400.)
 define auto_depth:
     Let a number be called total
