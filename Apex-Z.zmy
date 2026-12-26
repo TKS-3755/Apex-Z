@@ -280,6 +280,8 @@ Let a number be called threads
 Let a number be called is_helper
 (1 once a helper thread has been told to stop)
 Let a number be called aborted
+(go infinite and go ponder: the search runs until the GUI sends stop, polling the input as it goes)
+Let numbers be called go_inf, stop_seen and inp_w
 
 (=============================================================================)
 (                               SMALL HELPERS                                 )
@@ -7076,6 +7078,13 @@ define search with ply and depth and alpha and beta and side and nullok:
     if hard_nodes is greater than 0 and nodes is at least hard_nodes:
         set aborted to 1
         give back 0
+    if go_inf is 1 and is_helper is 0 and (nodes mod 2048) is 0:
+        read the waiting input into inp_w
+        if inp_w is 1:
+            run uci_poll_command
+            if stop_seen is 1:
+                set aborted to 1
+                give back 0
     if is_helper is 1 and (nodes mod 256) is 0:
         if item 0 of ctl is 1:
             set aborted to 1
@@ -10342,6 +10351,20 @@ define uci_info with d and score:
     print ""
     give back 0
 
+(One command that arrives while a go infinite search runs.  stop and ponderhit end the search, quit ends the program too, isready is answered, and the rest of any other line is dropped.)
+routine uci_poll_command:
+    run read_token
+    if tok_hash is 260535794 or tok_hash is 755946518:
+        set stop_seen to 1
+    else if tok_hash is 256055991:
+        set stop_seen to 1
+        set quit_flag to 1
+    else if tok_hash is 2020673110:
+        print "readyok"
+    if quit_flag is 1:
+        set stop_seen to 1
+    run uci_flush
+
 routine uci_go:
     Let a number be called wt
     Let a number be called bt
@@ -10367,8 +10390,12 @@ routine uci_go:
     set mt to 0
     set dp to 0
     set gn to 0
+    set go_inf to 0
+    set stop_seen to 0
     while tok_end is 0:
         run read_token
+        if tok_len is greater than 0 and (tok_hash is 404460084 or tok_hash is 891999129):
+            set go_inf to 1
         if tok_end is 0 and tok_isnum is 0:
             (the word before a number)
             if tok_hash is 948347088:
@@ -10437,6 +10464,12 @@ routine uci_go:
         set soft_stop to search_start + floor of (alloc * 45 / 100)
         set soft_ms to floor of (alloc * 45 / 100)
         set hard_ms to hard
+    if go_inf is 1:
+        set limit to 20
+        set deadline to 0
+        set soft_stop to 0
+        set soft_ms to 0
+        set hard_ms to 0
     if gn is greater than 0:
         set hard_nodes to gn                  (go nodes N: stop after N nodes on the main thread; use Threads 1 for a repeatable search)
         set limit to 20
@@ -10447,7 +10480,7 @@ routine uci_go:
     set best_from to 0
     set best_to to 0
     set book_mv to 0
-    if own_book is 1:
+    if own_book is 1 and go_inf is 0:
         set book_mv to book_pick(uside)
     if book_mv is not 0:
         set best_from to floor of (book_mv / 128)
@@ -10458,6 +10491,10 @@ routine uci_go:
             print "info string book move"
     else:
         set slot to think(limit, uside)
+        (a go infinite search that ran out of depth still waits for its stop)
+        while go_inf is 1 and stop_seen is 0:
+            run uci_poll_command
+    set go_inf to 0
     set deadline to 0
     if best_from is 0:
         call generate with 1 and uside

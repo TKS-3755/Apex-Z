@@ -30,7 +30,7 @@ Measured here (2 cores, 150 ms per move, 24 games each, so only roughly): the ne
 `uci`, `isready`, `ucinewgame`, `position startpos|fen ... [moves ...]`, `go` with `wtime btime winc binc movestogo movetime depth`, `setoption name Threads value N`,
 `setoption name OwnBook value true|false`, `quit`. Each finished depth prints an `info depth .. score cp|mate .. nodes .. time .. pv ..` line (only the first move of the line).
 Time is managed from the clock: no new depth starts after about 45 % of the time slice, and the search is cut at 2.5 slices (never more than half the clock).
-`go infinite` and `go ponder` search a fixed depth 12 and answer; there is no `stop` while thinking.
+`go infinite` and `go ponder` search (to 20 plies at most) until the GUI sends `stop` or `quit`; `ponderhit` also stops the search. The book is not used for them, and a search that runs out of depth waits for `stop`. While they run the engine answers `isready`. Fixed-depth, node and timed searches do not read the input.
 **Opening books.** `apexz_book.txt` (text lines of moves like `e2e4 e7e5 ... .`) gives Black replies. A **Polyglot** book is used for both colours: put it next to the engine
 called `book.bin` (or `polyglot.bin`); no loading takes place - each position is found by binary search in the file (a 10 MB book answers in about 3 ms) and a move is picked in proportion to its weight.
 The Polyglot key hashing (781 standard random numbers, castling, en-passant and turn terms) is checked against an independent implementation in `examples/Zoomy Chess Engines/Apex Z/pg_test.py`.

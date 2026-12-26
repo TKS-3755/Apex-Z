@@ -6,6 +6,7 @@ The engine version is in the header of `Apex-Z.zmy`, the UCI name (`id name`), t
 
 Fixes from a code review, same version (checked against the build before: 220 games at 80 ms, 64 +70 =86 -, about -35 +- 40 Elo, so no measurable change, and two head-to-head runs of single changes came out level):
 
+* `go infinite` (and `go ponder`) run until the GUI sends `stop` (`ponderhit` also stops), `quit` ends the program, `isready` is answered during the search, and a search that reaches its depth limit waits for `stop`; the book is not used for them. This needs the new statement `read the waiting input into n` of Zoomy 8.9. Fixed-depth, node and timed searches do not look at the input, so piped batches of commands behave as before.
 * The transposition table replacement read the entry's age from the wrong digit, so almost every entry looked old and the deeper entry of a bucket was overwritten. It now reads the age correctly (divisor 4194304).
 * Zobrist keys are 56 bits instead of 31 (two draws of the generator per key), and the en passant term is scaled to match. This leaves far more bits for verifying a table hit.
 * After a tablebase probe in the search the NNUE accumulator pointer is pointed back at the current ply; before, the next evaluation could read a stale accumulator when both were on.
